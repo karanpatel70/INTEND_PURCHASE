@@ -6,7 +6,6 @@ import { performAction, targetsFor } from '../services/workflowEngine.js';
 import { getIndentFor } from '../services/indentView.js';
 import { checkPassword } from '../services/authService.js';
 
-// Owner: Karan. Every button on an indent. All of them call workflowEngine.performAction().
 //   POST /api/indents/:id/submit    (owner) send the draft to the HOD
 //   POST /api/indents/:id/cancel    (owner) { remark }
 //   POST /api/indents/:id/approve   { target, remark }       target = person id (not needed for "Generate PO")

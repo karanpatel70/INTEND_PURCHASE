@@ -7,7 +7,7 @@ import { orderView } from '../services/indentView.js';
 import { addHistory } from '../services/workflowEngine.js';
 import { sendMail, mails } from '../services/emailService.js';
 
-// Owner: Sujeet. Purchase orders after they are issued (the PO exists once an indent is DONE).
+
 //   GET  /api/orders              Purchase staff see all, an indenter sees only the orders of their own indents
 //   POST /api/orders/:id/extend   { newDate, reason, password }   :id is the INDENT id (same as the frontend)
 //   POST /api/orders/:id/deliver  { remarks, password }

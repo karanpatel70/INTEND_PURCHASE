@@ -12,6 +12,7 @@ import PasswordDialog from '../../components/ui/PasswordDialog.jsx';
 import StatusChip, { Chip } from '../../components/ui/StatusChip.jsx';
 import Stepper from '../../components/ui/Stepper.jsx';
 import HistoryList from '../../components/ui/HistoryList.jsx';
+import AttachmentList from '../../components/ui/AttachmentList.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
 
@@ -247,15 +248,7 @@ export default function IndentDetail() {
           {tab === 'docs' && (
             <div className="card">
               <div className="sechead" style={{ margin: '14px 18px 0' }}>Attached by the indenter</div>
-              <ul className="docs">
-                {(d.docs || []).map((f) => (
-                  <li key={f.n}>
-                    <div className="ico"><Icon name="file" size={18} /></div>
-                    <div className="grow"><b>{f.n}</b><div className="xs muted">{f.s} · added by {i.people[f.by] ? i.people[f.by].name : 'the indenter'}</div></div>
-                  </li>
-                ))}
-                {!(d.docs || []).length && <li className="muted">No files were attached.</li>}
-              </ul>
+              <AttachmentList indentId={i.id} names={d.docs} people={i.people} />
               <div className="sechead" style={{ margin: '4px 18px 0' }}>Made by the system</div>
               <ul className="docs">
                 <li>

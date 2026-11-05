@@ -5,7 +5,7 @@ import { requireLogin } from '../middleware/auth.js';
 import { requireRole } from '../middleware/roles.js';
 import { runReminders } from '../services/reminderJob.js';
 
-// Owner: Sujeet. For the Admin only.
+
 //   GET  /api/reminders        the last 100 reminders that were sent
 //   POST /api/reminders/run    run the daily job now (handy for testing the emails)
 const router = Router();

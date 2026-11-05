@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../config/prisma.js';
 import { wrap } from '../middleware/errorHandler.js';
 
-// Owner: Manvendra. GET /api/lists -> { department: [...], budgetHead: [...], designation: [...], deliveryPeriod: [...] }
+
 // Public on purpose: the sign-up page needs the department list before anyone is signed in.
 // The Admin changes the lists in routes/admin.js.
 const router = Router();

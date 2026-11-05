@@ -6,7 +6,6 @@ import { getForm, getFormRow, checkIndenter } from '../services/formService.js';
 import { listSummaries, getIndentFor } from '../services/indentView.js';
 import { performAction, addHistory } from '../services/workflowEngine.js';
 
-// Owner: Manvendra. List, open, create and edit indents.
 //   GET  /api/indents        short rows for the lists (only the indents this user may see)
 //   GET  /api/indents/:id    one full indent, with `people` (id -> name, designation, email)
 //   POST /api/indents        { formCode, data: { indenter }, submit }   submit=false saves a draft

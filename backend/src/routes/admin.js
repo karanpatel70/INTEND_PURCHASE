@@ -10,7 +10,6 @@ import { listApiUsers, roleFromKey, statusFromApi, departmentId, giveFirstPasswo
 import { listCurrentLimits, addLimit } from '../services/limitService.js';
 import { logAction } from '../services/workflowEngine.js';
 
-// Owner: Sujeet. The Admin's tools.
 //   GET  /api/admin/users          every user (also the ones waiting for approval)
 //   PUT  /api/admin/users/:id      { status, role, dept, desig }   authorise, block, decline, change role
 //   PUT  /api/admin/users/new      { name, email, dept, role }     the Admin creates a user directly

@@ -5,11 +5,13 @@ import { useLists } from '../../hooks/useLists.js';
 import { useLimits } from '../../hooks/useLimits.js';
 import { useFormTemplates } from '../../hooks/useFormTemplate.js';
 import { createIndent, getIndent, updateIndent } from '../../api/indents.js';
+import { sendWaitingFiles } from '../../api/attachments.js';
 import { validateSection, withTotals } from '@shared/rules.js';
 import { inr } from '../../utils/format.js';
 import FormRenderer, { initialValues } from '../../components/forms/FormRenderer.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
+import Modal from '../../components/ui/Modal.jsx';
 
 // Owner: Rahul. Create a new indent (or edit a draft / returned one: /indents/:id/edit).
 // There is NO form-specific code here. The fields come from the chosen form's JSON template.
@@ -26,6 +28,7 @@ export default function CreateIndent() {
   const [values, setValues] = useState(null);
   const [errors, setErrors] = useState({});
   const [indentNo, setIndentNo] = useState('');
+  const [confirm, setConfirm] = useState(false);
   const ctx = { user, lists };
   const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
 
@@ -61,7 +64,7 @@ export default function CreateIndent() {
   const limit = limitFor(template, withTotal);
   const overLimit = withTotal.total > limit.amount;
 
-  async function save(submit) {
+ async function save(submit, confirmed = false) {
     if (submit) {
       const found = validateSection(section, withTotal);
       setErrors(found);
@@ -73,10 +76,13 @@ export default function CreateIndent() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return toast("The total is above this form's limit.");
       }
+      if (!confirmed) return setConfirm(true);
     }
     try {
       const data = { indenter: withTotal };
       const saved = id ? await updateIndent(id, user, formCode, data, submit) : await createIndent(user, formCode, data, submit);
+      const failed = await sendWaitingFiles(saved.id, withTotal.docs);
+      if (failed.length) toast(`Saved, but these files were not uploaded: ${failed.join(', ')}`);
       if (submit) {
         toast(`${saved.no} sent for approval`);
         navigate(`/indents/${saved.id}`);
@@ -129,6 +135,17 @@ export default function CreateIndent() {
           </div>
         </div>
       </div>
+        {confirm && (
+        <Modal
+          title="Submit to HOD?" onClose={() => setConfirm(false)}
+          footer={<>
+            <Button variant="sec" onClick={() => setConfirm(false)}>No, go back</Button>
+            <Button variant="gold" onClick={() => { setConfirm(false); save(true, true); }}>Yes, submit</Button>
+          </>}
+        >
+          <p style={{ margin: 0 }}>Send this indent to your HOD for approval? You cannot edit it after it is sent, unless it is returned to you.</p>
+        </Modal>
+      )}
       {message && <div className="toast"><Icon name="check" size={18} />{message}</div>}
     </>
   );
