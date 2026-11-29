@@ -174,7 +174,7 @@ function Profile({ user, lists, change, toast, onDeleted }) {
 function PasswordReset({ user, toast }) {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
-  const ok = /^[A-Za-z0-9]{6}$/.test(typed);
+  const ok = /^[A-Z0-9]{6}$/.test(typed);
 
   async function run(password) {
     setError('');
@@ -193,8 +193,8 @@ function PasswordReset({ user, toast }) {
       <p className="muted small" style={{ marginTop: 0 }}>Makes a new 6-character password and emails it to {user.email}. The old one stops working.</p>
       <Button variant="sec" icon="reset" onClick={() => run()}>Reset password</Button>
       <div className="fgrid" style={{ marginTop: 14 }}>
-        <Field label="Backup: set a password by hand" htmlFor="setpw" className="fw-half" hint="Only if the email does not arrive. Exactly 6 letters or digits; give it to the user yourself.">
-          <input id="setpw" className="inp" maxLength={6} autoComplete="off" placeholder="e.g. K7m3Qx" value={typed} onChange={(e) => setTyped(e.target.value.replace(/[^A-Za-z0-9]/g, ''))} />
+        <Field label="Backup: set a password by hand" htmlFor="setpw" className="fw-half" hint="Only if the email does not arrive. Exactly 6 capital letters or digits; give it to the user yourself.">
+          <input id="setpw" className="inp" maxLength={6} autoComplete="off" placeholder="e.g. K7M3QX" value={typed} onChange={(e) => setTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
         </Field>
       </div>
       <Button disabled={!ok} onClick={() => run(typed)}>Set this password</Button>
