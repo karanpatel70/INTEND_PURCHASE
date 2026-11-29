@@ -3,6 +3,7 @@ import { getMails, saveMail, resetMail, previewMail } from '../../api/admin.js';
 import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
 import { Chip } from '../../components/ui/StatusChip.jsx';
+import { useUI } from '../../context/UIContext.jsx';
 
 // Admin: the emails the system sends. Pick a type, change its subject and text, see the preview.
 // Words in {curly brackets} are filled in when the mail goes out; a line whose words are all empty
@@ -19,10 +20,9 @@ export default function Emails() {
   const [type, setType] = useState('');
   const [draft, setDraft] = useState({ subject: '', body: '' });
   const [preview, setPreview] = useState(null);
-  const [message, setMessage] = useState('');
+  const { toast } = useUI();
   const [error, setError] = useState('');
   const bodyRef = useRef(null);
-  const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
 
   const load = (keep) => getMails().then((rows) => {
     setList(rows);
@@ -128,7 +128,6 @@ export default function Emails() {
           <iframe title="Email preview" sandbox="" srcDoc={preview.html} style={{ width: '100%', height: 320, border: '1px solid var(--line)', borderRadius: 8, background: '#fff' }} />
         </div>
       )}
-      {message && <div className="toast"><Icon name="check" size={18} />{message}</div>}
     </>
   );
 }

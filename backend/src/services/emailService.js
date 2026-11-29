@@ -15,11 +15,13 @@ export async function sendMail(to, subject, html) {
   try {
     if (!transporter) {
       console.log(`[email not sent: SMTP not set] To: ${to} | ${subject}`);
-      return;
+      return false;
     }
     await transporter.sendMail({ from: env.mailFrom, to, subject, html });
+    return true;
   } catch (err) {
     console.error('Email failed:', err.message);
+    return false;
   }
 }
 
@@ -108,7 +110,13 @@ export const MAIL_TYPES = {
     label: 'Account approved', to: 'The new user',
     vars: ['name', 'email', 'password', 'link'],
     subject: 'Your Purchase Indent System account is ready',
-    body: 'Dear {name},\n\nThe Admin has approved your account. You can now sign in with your email {email}.\nYour first password is {password}. Please change it after you sign in.\n\n{link}',
+    body: 'Dear {name},\n\nThe Admin has approved your account. You can now sign in with your email {email}.\nYour password is {password}. Use it to sign in and to confirm approvals. Keep it private.\n\n{link}',
+  },
+  password_reset: {
+    label: 'New password', to: 'The user',
+    vars: ['name', 'email', 'password', 'link'],
+    subject: 'Your new Purchase Indent System password',
+    body: 'Dear {name},\n\nA new password was made for {email}: {password}\nUse it to sign in and to confirm approvals. The old one no longer works.\n\nIf you did not ask for this, contact the Admin.\n\n{link}',
   },
   account_declined: {
     label: 'Account declined', to: 'The person who signed up',
@@ -179,10 +187,11 @@ export function renderTemplate(t, vars) {
 export async function sendTemplate(to, type, vars) {
   try {
     const t = (await templates())[type];
-    if (!t || !to) return;
+    if (!t || !to) return false;
     const [subject, html] = renderTemplate(t, vars);
-    await sendMail(to, subject, html);
+    return await sendMail(to, subject, html); // true = the mail went out
   } catch (err) {
     console.error('Email failed:', err.message);
+    return false;
   }
 }

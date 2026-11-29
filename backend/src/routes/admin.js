@@ -6,7 +6,8 @@ import { wrap, HttpError } from '../middleware/errorHandler.js';
 import { validate } from '../middleware/validate.js';
 import { requireLogin } from '../middleware/auth.js';
 import { requireRole } from '../middleware/roles.js';
-import { listApiUsers, roleFromKey, statusFromApi, departmentId, giveFirstPassword, tellDeclined } from '../services/authService.js';
+import { listApiUsers, roleFromKey, statusFromApi, departmentId, giveFirstPassword, tellDeclined, newPassword, checkPassword } from '../services/authService.js';
+import { deleteUser } from '../services/userDelete.js';
 import { listCurrentLimits, addLimit } from '../services/limitService.js';
 import { logAction } from '../services/workflowEngine.js';
 import { getSetting, saveReminderSettings } from '../services/settingsService.js';
@@ -71,6 +72,22 @@ router.post('/limits', ...admin, validate(limitSchema), wrap(async (req, res) =>
   await addLimit(req.body, req.user.id);
   await logAction(req.user.id, 'limit_added', req.body.formCode + ' / ' + req.body.rule, null, req.body);
   res.json({ ok: true });
+}));
+
+// a new password for a user: emailed, or (backup when email fails) typed by the Admin
+router.put('/users/:id/password', ...admin, wrap(async (req, res) => {
+  const row = await prisma.user.findUnique({ where: { id: toId(req.params.id) } });
+  if (!row) throw new HttpError(404, 'User not found');
+  const out = await newPassword(row, req.body && req.body.password);
+  await logAction(req.user.id, 'password_reset', row.email, null, { byHand: !!out.set });
+  res.json(out);
+}));
+
+// delete a user and all their records (the Admin confirms with their password)
+router.delete('/users/:id', ...admin, wrap(async (req, res) => {
+  const me = await prisma.user.findUnique({ where: { id: toId(req.user.id) } });
+  if (!me || !(await checkPassword(String(req.body?.password || ''), me.passwordHash))) throw new HttpError(401, 'Wrong password.');
+  res.json(await deleteUser(req.params.id, req.user));
 }));
 
 // the emails the system sends

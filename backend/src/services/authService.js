@@ -19,7 +19,10 @@ export const statusFromApi = (s) => ({ authorised: 'active', pending: 'pending',
 export const hashPassword = (plain) => bcrypt.hash(plain, 10);
 export const checkPassword = (plain, hash) => (hash ? bcrypt.compare(plain, hash) : false);
 export const signToken = (user) => jwt.sign({ id: Number(user.id) }, env.jwtSecret, { expiresIn: '8h' });
-export const randomPassword = () => crypto.randomBytes(4).toString('hex'); // e.g. "a3f9c1d2"
+// 6 letters/digits, without look-alikes (0/O, 1/l/I), e.g. "K7m3Qx"
+const PW_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+export const randomPassword = () => Array.from(crypto.randomBytes(6), (b) => PW_CHARS[b % PW_CHARS.length]).join('');
+export const isSixChar = (s) => /^[A-Za-z0-9]{6}$/.test(String(s || ''));
 
 // { id, email, name, desig, dept, tiers, status, roleLabel }   (same as src/mocks/users.js)
 export function toApiUser(row, deptName = '') {
@@ -34,6 +37,7 @@ export function toApiUser(row, deptName = '') {
     // a waiting user has no tiers: they cannot do anything until the Admin gives a role
     tiers: status === 'authorised' ? ROLES[key].tiers : [],
     status,
+    role: key, // the role saved for them (for a waiting user: the role they asked for)
     roleLabel: status === 'authorised' ? ROLES[key].label : ROLES.none.label,
   };
 }
@@ -75,20 +79,41 @@ export async function checkLogin(email, password) {
   if (!row || !(await checkPassword(password || '', row.passwordHash))) {
     throw new HttpError(401, 'Wrong email or password.');
   }
+  return startSession(row);
+}
+
+async function startSession(row) {
   if (row.status === 'pending') throw new HttpError(403, 'This account is waiting for Admin approval.');
   if (row.status === 'blocked') throw new HttpError(403, 'This account is blocked. Contact the Admin.');
-
   const user = await getApiUser(row.id);
   return { token: signToken(row), user };
+}
+
+// ---------- password reset ----------
+// A new 6-character password. `chosen` = typed by the Admin (the backup when email does not work);
+// otherwise one is made and emailed. Returns { emailed } so the screen can say if the mail went out.
+export async function newPassword(row, chosen) {
+  if (chosen !== undefined && chosen !== null && chosen !== '') {
+    if (!isSixChar(chosen)) throw new HttpError(400, 'The password must be exactly 6 letters or digits.');
+    await prisma.user.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(chosen) } });
+    return { emailed: false, set: true };
+  }
+  const temp = randomPassword();
+  const emailed = await sendTemplate(row.email, 'password_reset', { name: row.name, email: row.email, password: temp, link: link('/') });
+  if (!emailed) throw new HttpError(502, 'The email could not be sent, so the password was not changed. The Admin can set one by hand.');
+  await prisma.user.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(temp) } });
+  return { emailed: true };
 }
 
 //SignUp 
 // The new user is saved as "pending". The Admin gets an email, then authorises them and gives a role.
 export async function registerUser(form) {
-  let email = form.email.trim().toLowerCase();
+  let email = String(form.email || '').trim().toLowerCase();
   if (!email.includes('@')) email += '@iitrpr.ac.in';
   if (!email.endsWith('@iitrpr.ac.in')) throw new HttpError(400, 'Use your IIT Ropar email.');
   if (await prisma.user.findUnique({ where: { email } })) throw new HttpError(409, 'This email is already registered.');
+  // the role they asked for is saved, so the Admin sees it filled in (never Admin; "not sure" = Indenter)
+  const wanted = form.req && form.req !== 'admin' && KEY_TO_ROLE[form.req] ? KEY_TO_ROLE[form.req] : 'indenter';
   await prisma.user.create({
     data: {
       name: form.name.trim(),
@@ -96,11 +121,12 @@ export async function registerUser(form) {
       designation: form.desig || null,
       departmentId: await departmentId(prisma, form.dept),
       passwordHash: form.password ? await hashPassword(form.password) : null,
+      role: wanted,
       status: 'pending',
     },
   });
   const admins = await prisma.user.findMany({ where: { role: 'admin', status: 'active' } });
-  for (const a of admins) await sendTemplate(a.email, 'signup_admin', { name: a.name, person: form.name, email, role: form.req || 'not given', link: link('/admin/users') });
+  for (const a of admins) await sendTemplate(a.email, 'signup_admin', { name: a.name, person: form.name, email, role: ROLES[form.req] ? ROLES[form.req].label : 'not given', link: link('/admin/users') });
   return { ok: true, email: email.split('@')[0] };
 }
 

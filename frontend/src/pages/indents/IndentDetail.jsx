@@ -15,6 +15,7 @@ import HistoryList from '../../components/ui/HistoryList.jsx';
 import AttachmentList from '../../components/ui/AttachmentList.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
+import { useUI } from '../../context/UIContext.jsx';
 
 //One indent: header, progress, three tabs (Form details / Documents / History)
 // and, on the right, the box with the five buttons (Approve, Forward, Fill form, Revise, Reject).
@@ -28,12 +29,12 @@ export default function IndentDetail() {
   const [indent, setIndent] = useState(null);
   const [tab, setTab] = useState('details');
   const [dialog, setDialog] = useState(null);
-  const [message, setMessage] = useState('');
+  const { toast } = useUI();
   const pickable = useRef([]); // the people shown in the open dialog, to find the name that was picked
   const template = useFormTemplate(indent && indent.formCode);
 
   useEffect(() => {
-    if (state && state.toast) { setMessage(state.toast); setTimeout(() => setMessage(''), 3600); }
+    if (state && state.toast) toast(state.toast);
   }, []);
 
   useEffect(() => {
@@ -54,7 +55,6 @@ export default function IndentDetail() {
   const showPO = i.data.po || i.po || st.step >= 5;
   const tabs = [['details', 'Form details'], ['docs', 'Documents'], ['history', 'History']];
 
-  const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
 
   // ---------- the five buttons ----------
   const summary = [<><b>{i.no}</b> · {d.title}</>, `Amount: ${inr(i.total)}`];
@@ -298,7 +298,6 @@ export default function IndentDetail() {
       </div>
 
       {dialog && <PasswordDialog {...dialog} onClose={() => setDialog(null)} />}
-      {message && <div className="toast"><Icon name="check" size={18} />{message}</div>}
     </>
   );
 }

@@ -4,6 +4,8 @@ import { inr, fmt } from '../../utils/format.js';
 import Button from '../../components/ui/Button.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Icon from '../../components/ui/Icon.jsx';
+import AmountHint from '../../components/ui/AmountHint.jsx';
+import { useUI } from '../../context/UIContext.jsx';
 
 // Admin and Accounts: the money of every budget head. Changing an amount needs the password.
 // The department of a head is chosen when the head is added (Control panel).
@@ -19,8 +21,7 @@ export default function Budgets() {
   const [rows, setRows] = useState(null);
   const [edit, setEdit] = useState(null);       // the budget being edited
   const [hist, setHist] = useState(null);       // { budget, entries }
-  const [message, setMessage] = useState('');
-  const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
+  const { toast } = useUI();
   const load = () => listBudgets().then(setRows);
   useEffect(() => { load(); }, []);
 
@@ -86,7 +87,6 @@ export default function Budgets() {
           </ul>
         </Modal>
       )}
-      {message && <div className="toast"><Icon name="check" size={18} />{message}</div>}
     </>
   );
 }
@@ -122,10 +122,12 @@ function EditDialog({ budget, onClose, onSaved }) {
       <div className="field">
         <label className="lbl req" htmlFor="sa">Sanctioned amount (₹)</label>
         <input id="sa" className="inp" type="number" min="0" value={sanctioned} onChange={(e) => onSanctioned(e.target.value)} />
+        <AmountHint value={sanctioned} />
       </div>
       <div className="field">
         <label className="lbl" htmlFor="av">Available amount (₹)</label>
         <input id="av" className="inp" type="number" value={available} onChange={(e) => { setTyped(true); setA(e.target.value); }} />
+        <AmountHint value={available} />
         <div className="xs muted">Booked by indents now: {inr(budget.booked)}. Change this only to correct the available money; the change is kept in the history.</div>
       </div>
       <div className="field">

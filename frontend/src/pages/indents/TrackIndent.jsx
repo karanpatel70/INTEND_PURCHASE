@@ -37,7 +37,7 @@ export default function TrackIndent() {
         <div className="toolbar">
           <div className="search" style={{ maxWidth: 480 }}>
             <Icon name="search" size={16} />
-            <input className="inp" placeholder="Enter an indent number or item name" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Track indent" />
+            <input className="inp" type="search" name="q-search" autoComplete="off" placeholder="Enter an indent number or item name" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Track indent" />
           </div>
         </div>
         {shown.length ? shown.map((i) => {

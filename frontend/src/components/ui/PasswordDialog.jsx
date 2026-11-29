@@ -4,6 +4,7 @@ import Button from './Button.jsx';
 import Field from './Field.jsx';
 import Icon from './Icon.jsx';
 import { nameDesig, emailLocal } from '../../utils/roles.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 
 //   onClose
 function firstChoice(groups, prefer = []) {
@@ -17,6 +18,7 @@ export default function PasswordDialog({ title, lines = [], heading, groups, nee
   const [remarks, setRemarks] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
+  const { user } = useAuth();
 
   async function submit() {
     const e = {};
@@ -65,8 +67,11 @@ export default function PasswordDialog({ title, lines = [], heading, groups, nee
 
       <Field label="Confirm with your password" error={errors.pw} htmlFor="cpw">
         <div className="pwd">
+          {/* the browser puts a saved login name into the field just before a password box. Without this
+              hidden one it picks the page's search box and fills it with the user name. */}
+          <input type="text" name="username" autoComplete="username" value={user ? user.email : ''} readOnly hidden aria-hidden="true" tabIndex={-1} />
           <Icon name="lock" size={16} />
-          <input id="cpw" className="inp" type="password" placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+          <input id="cpw" className="inp" type="password" name="password" autoComplete="current-password" placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
         </div>
       </Field>
       {errors.general && <div className="alert bad mb16" role="alert">{errors.general}</div>}

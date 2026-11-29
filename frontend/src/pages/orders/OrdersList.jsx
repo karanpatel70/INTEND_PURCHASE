@@ -11,6 +11,7 @@ import Modal from '../../components/ui/Modal.jsx';
 import Field from '../../components/ui/Field.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
+import { useUI } from '../../context/UIContext.jsx';
 
 // Owner: Rahul. Purchase orders after they are issued: progress, extension, delivery, cancellation.
 // Purchase staff see every order and can extend, deliver or cancel. An indenter sees only their own, read-only.
@@ -22,11 +23,10 @@ export default function OrdersList() {
   const [tab, setTab] = useState('ongoing');
   const [q, setQ] = useState('');
   const [dialog, setDialog] = useState(null); // { kind: 'extend' | 'deliver', order }
-  const [message, setMessage] = useState('');
+  const { toast } = useUI();
   const mine = !isPurchase(user);
 
   useEffect(() => { listOrders(user).then(setOrders); }, [user]);
-  const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
 
   const all = orders.map((o) => ({ o, info: ordInfo(o) }));
   const live = (x) => ['prep', 'open', 'over'].includes(x.info.k);
@@ -64,7 +64,7 @@ export default function OrdersList() {
         <div className="toolbar">
           <div className="search">
             <Icon name="search" size={16} />
-            <input className="inp" placeholder="Search by PO number, item or supplier" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search purchase orders" />
+            <input className="inp" type="search" name="q-search" autoComplete="off" placeholder="Search by PO number, item or supplier" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search purchase orders" />
           </div>
         </div>
         <div className="tablewrap">
@@ -126,7 +126,6 @@ export default function OrdersList() {
           onClose={() => setDialog(null)}
         />
       )}
-      {message && <div className="toast"><Icon name="check" size={18} />{message}</div>}
     </>
   );
 }

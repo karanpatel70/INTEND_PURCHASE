@@ -262,6 +262,11 @@ tbody tr.mine td:first-child{box-shadow:inset 4px 0 0 var(--gold)}
 .pwd{position:relative}.pwd svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--mut)}.pwd input{padding-left:34px}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--navy);color:#fff;border-radius:10px;padding:12px 18px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;max-width:90vw;animation:pop .2s ease-out}
 .toast svg{color:#7ee0a3}
+.toast.err{background:#991b1b}.toast.err svg{color:#fecaca}
+.busy{position:fixed;inset:0;z-index:80;background:rgba(15,23,42,.25);display:flex;align-items:center;justify-content:center;cursor:progress}
+.busybox{background:#fff;color:var(--navy);border-radius:12px;padding:16px 22px;display:flex;gap:12px;align-items:center;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.spinner{width:20px;height:20px;border:3px solid #dbe3f0;border-top-color:var(--navy);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
 .record{background:#fff;max-width:820px;margin:0 auto;border-radius:6px;padding:34px 40px;font-family:Georgia,"Times New Roman",serif;color:#111}
 .record h2{text-align:center;font-size:20px;color:#111}
 .record table{font-family:var(--sans);font-size:13.5px}

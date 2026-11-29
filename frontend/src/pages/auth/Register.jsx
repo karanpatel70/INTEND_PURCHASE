@@ -4,10 +4,13 @@ import { register } from '../../api/auth.js';
 import { useLists } from '../../hooks/useLists.js';
 import Icon from '../../components/ui/Icon.jsx';
 import Field from '../../components/ui/Field.jsx';
+import { ROLES, deptForRole, roleForDept } from '../../utils/roles.js';
 
 
-const WANTED_ROLES = ['Indenter (faculty or staff)', 'HOD', 'Accounts section', 'Purchase section', 'Registrar office', 'Not sure, Admin will decide'];
-const empty = { name: '', email: '', desig: '', dept: '', req: WANTED_ROLES[0], password: '', password2: '' };
+// the roles a person can ask for (key -> label). Admin is never offered.
+const WANTED_ROLES = [...Object.entries(ROLES).filter(([k]) => k !== 'admin' && k !== 'none'), ['none', 'Not sure, Admin will decide']]
+  .map(([k, r]) => [k, typeof r === 'string' ? r : k === 'ind' ? 'Indenter (faculty or staff)' : r.label]);
+const empty = { name: '', email: '', desig: '', dept: '', req: 'ind', password: '', password2: '' };
 
 export default function Register() {
   const [lists] = useLists();
@@ -15,6 +18,9 @@ export default function Register() {
   const [error, setError] = useState('');
   const [sentTo, setSentTo] = useState('');
   const set = (name) => (e) => setForm({ ...form, [name]: e.target.value });
+  // an Accounts or Purchase role fills the department, and the department fills the role
+  const setReq = (e) => { const req = e.target.value; setForm({ ...form, req, dept: deptForRole(req) || form.dept }); };
+  const setDept = (e) => { const dept = e.target.value; setForm({ ...form, dept, req: form.req === 'none' ? 'none' : roleForDept(dept, form.req) }); };
 
   async function submit(e) {
     e.preventDefault();
@@ -68,14 +74,14 @@ export default function Register() {
               <datalist id="desigList">{lists.designation.map((x) => <option key={x} value={x} />)}</datalist>
             </Field>
             <Field label="Department" htmlFor="dept">
-              <select id="dept" className="sel" value={form.dept} onChange={set('dept')}>
+              <select id="dept" className="sel" value={form.dept} onChange={setDept}>
                 <option value="">Select your department</option>
                 {lists.department.map((x) => <option key={x}>{x}</option>)}
               </select>
             </Field>
           </div>
           <Field label="Role you need" htmlFor="req" hint="The Admin confirms the final role.">
-            <select id="req" className="sel" value={form.req} onChange={set('req')}>{WANTED_ROLES.map((x) => <option key={x}>{x}</option>)}</select>
+            <select id="req" className="sel" value={form.req} onChange={setReq}>{WANTED_ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           </Field>
           <div className="g2">
             <Field label="Password" htmlFor="pw"><input id="pw" className="inp" type="password" autoComplete="new-password" placeholder="At least 6 characters" value={form.password} onChange={set('password')} /></Field>

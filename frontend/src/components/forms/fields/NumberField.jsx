@@ -1,4 +1,5 @@
 import Field from '../../ui/Field.jsx';
+import AmountHint from '../../ui/AmountHint.jsx';
 
 export default function NumberField({ field, value, onChange, error, readOnly, className }) {
   return (
@@ -7,6 +8,7 @@ export default function NumberField({ field, value, onChange, error, readOnly, c
         className="inp" type="number" min={field.min} value={value ?? ''} placeholder={readOnly ? '' : field.placeholder} disabled={readOnly}
         onChange={(e) => onChange(field.name, e.target.value)}
       />
+      <AmountHint value={value} />
     </Field>
   );
 }

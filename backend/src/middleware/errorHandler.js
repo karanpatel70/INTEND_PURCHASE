@@ -15,6 +15,7 @@ export function errorHandler(err, req, res, next) {
     const first = err.issues[0];
     return res.status(400).json({ error: first ? first.message : 'Invalid request' });
   }
+  if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'The file is over 10 MB. Attach a smaller file.' });
   if (!err.status) console.error(err);
   res.status(err.status || 500).json({ error: err.status ? err.message : 'Something went wrong on the server', ...(err.extra || {}) });
 }

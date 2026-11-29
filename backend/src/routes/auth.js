@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { wrap } from '../middleware/errorHandler.js';
 import { validate } from '../middleware/validate.js';
 import { requireLogin } from '../middleware/auth.js';
-import { checkLogin, registerUser } from '../services/authService.js';
+import { checkLogin, registerUser, newPassword } from '../services/authService.js';
+import { prisma, toId } from '../config/prisma.js';
 
 
 //   POST /api/auth/login     { userId, password } -> { token, user }
@@ -31,6 +32,12 @@ router.post('/login', validate(loginSchema), wrap(async (req, res) => {
 }));
 
 router.get('/me', requireLogin, (req, res) => res.json(req.user));
+
+//   POST /api/auth/password/reset   a new password is emailed to the signed-in user
+router.post('/password/reset', requireLogin, wrap(async (req, res) => {
+  const row = await prisma.user.findUnique({ where: { id: toId(req.user.id) } });
+  res.json(await newPassword(row));
+}));
 
 router.post('/register', validate(registerSchema), wrap(async (req, res) => {
   res.json(await registerUser(req.body));
