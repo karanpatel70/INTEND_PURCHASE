@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { listUsers, saveUser, resetUserPassword } from '../../api/admin.js';
+import { listUsers, saveUser, resetUserPassword, deleteUser } from '../../api/admin.js';
+import PasswordDialog from '../../components/ui/PasswordDialog.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useLists } from '../../hooks/useLists.js';
 import { ROLES, ROLE_ORDER, roleLabel, roleOf, nameDesig, initials, deptForRole, roleForDept } from '../../utils/roles.js';
 import Modal from '../../components/ui/Modal.jsx';
@@ -84,7 +86,8 @@ export default function AdminUsers() {
 
         <div className="card dtl">
           {!selected ? <div className="empty"><b>Pick a user</b>Their profile and the actions show here.</div> : (
-            <Profile key={selected.id} user={selected} lists={lists} change={change} toast={toast} />
+            <Profile key={selected.id} user={selected} lists={lists} change={change} toast={toast}
+              onDeleted={async (text) => { setSelectedId(null); setUsers(await listUsers()); toast(text); }} />
           )}
         </div>
       </div>
@@ -93,7 +96,9 @@ export default function AdminUsers() {
   );
 }
 
-function Profile({ user, lists, change, toast }) {
+function Profile({ user, lists, change, toast, onDeleted }) {
+  const { user: me } = useAuth();
+  const [deleting, setDeleting] = useState(false);
   // a waiting user shows the role they asked for when signing up
   const startRole = user.status === 'authorised' ? roleOf(user) : user.role || 'none';
   const [role, setRoleOnly] = useState(startRole);
@@ -140,11 +145,32 @@ function Profile({ user, lists, change, toast }) {
       </div>
       <Button disabled={!changed} onClick={() => change(user.id, { role, dept, desig: desig.trim() }, 'Changes saved')}>Save changes</Button>
       {user.status === 'authorised' && <PasswordReset user={user} toast={toast} />}
+
+      {user.id !== me.id && (
+        <>
+          <div className="sechead" style={{ color: '#b91c1c' }}>Delete user</div>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            Removes {user.name} and all their records: the indents they created (with files, orders and history) and their steps on other indents. This cannot be undone.
+          </p>
+          <Button variant="danger" icon="trash" onClick={() => setDeleting(true)}>Delete user and records</Button>
+        </>
+      )}
+      {deleting && (
+        <PasswordDialog
+          title="Delete this user" danger btn="Delete"
+          lines={[`${nameDesig(user)} · ${user.email}`, 'All their indents, files, orders and history are removed for everyone. This cannot be undone.']}
+          onClose={() => setDeleting(false)}
+          onSubmit={async ({ password }) => {
+            const r = await deleteUser(user.id, password);
+            onDeleted(`${user.name} deleted, with ${r.indents} indent(s) and ${r.files} file(s)`);
+          }}
+        />
+      )}
     </>
   );
 }
 
-// New approval password for a user: emailed to them, or (backup, when email does not work) typed by the Admin.
+// New password for a user: emailed to them, or (backup, when email does not work) typed by the Admin.
 function PasswordReset({ user, toast }) {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
@@ -163,7 +189,7 @@ function PasswordReset({ user, toast }) {
 
   return (
     <>
-      <div className="sechead">Approval password</div>
+      <div className="sechead">Password</div>
       <p className="muted small" style={{ marginTop: 0 }}>Makes a new 6-character password and emails it to {user.email}. The old one stops working.</p>
       <Button variant="sec" icon="reset" onClick={() => run()}>Reset password</Button>
       <div className="fgrid" style={{ marginTop: 14 }}>

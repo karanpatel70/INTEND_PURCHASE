@@ -110,13 +110,13 @@ export const MAIL_TYPES = {
     label: 'Account approved', to: 'The new user',
     vars: ['name', 'email', 'password', 'link'],
     subject: 'Your Purchase Indent System account is ready',
-    body: 'Dear {name},\n\nThe Admin has approved your account. Sign in with "Sign in with Google" using {email}.\nYour approval password is {password}. You type it when you approve, forward or change something in the system. Keep it private.\n\n{link}',
+    body: 'Dear {name},\n\nThe Admin has approved your account. You can now sign in with your email {email}.\nYour password is {password}. Use it to sign in and to confirm approvals. Keep it private.\n\n{link}',
   },
   password_reset: {
-    label: 'New approval password', to: 'The user',
+    label: 'New password', to: 'The user',
     vars: ['name', 'email', 'password', 'link'],
     subject: 'Your new Purchase Indent System password',
-    body: 'Dear {name},\n\nA new approval password was made for {email}: {password}\nYou type it when you approve, forward or change something in the system. The old one no longer works.\n\nIf you did not ask for this, contact the Admin.\n\n{link}',
+    body: 'Dear {name},\n\nA new password was made for {email}: {password}\nUse it to sign in and to confirm approvals. The old one no longer works.\n\nIf you did not ask for this, contact the Admin.\n\n{link}',
   },
   account_declined: {
     label: 'Account declined', to: 'The person who signed up',

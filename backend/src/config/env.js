@@ -13,10 +13,6 @@ export const env = {
   mailFrom: process.env.MAIL_FROM || 'Purchase Indent System <no-reply@iitrpr.ac.in>',
   uploadDir: process.env.UPLOAD_DIR || 'uploads',   
 
-  // Google sign-in: only emails of this domain may sign in or register. Empty client id = Google sign-in off.
-  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
-  allowedDomain: 'iitrpr.ac.in',
-
   cronEnabled: process.env.CRON_ENABLED !== 'false',
 };
 

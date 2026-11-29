@@ -79,8 +79,6 @@ export async function checkLogin(email, password) {
   if (!row || !(await checkPassword(password || '', row.passwordHash))) {
     throw new HttpError(401, 'Wrong email or password.');
   }
-  // with Google sign-in on, the password only signs in the Admin. Everyone else uses Google.
-  if (env.googleClientId && row.role !== 'admin') throw new HttpError(403, 'Use "Sign in with Google" with your IIT Ropar account.');
   return startSession(row);
 }
 
@@ -91,44 +89,8 @@ async function startSession(row) {
   return { token: signToken(row), user };
 }
 
-// ---------- Google sign-in ----------
-// Google gives the browser a signed "ID token". Google's tokeninfo endpoint checks the signature for us;
-// we then check it was made for our app, the email is verified and it is an IIT Ropar email.
-async function verifyGoogle(credential) {
-  if (!env.googleClientId) throw new HttpError(400, 'Google sign-in is not set up yet.');
-  let info;
-  try {
-    const res = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(credential || '')));
-    info = await res.json();
-    if (!res.ok) throw new Error(info.error_description || 'bad token');
-  } catch (err) {
-    throw new HttpError(401, 'Google sign-in failed. Please try again.');
-  }
-  const email = String(info.email || '').toLowerCase();
-  if (info.aud !== env.googleClientId || String(info.email_verified) !== 'true') throw new HttpError(401, 'Google sign-in failed. Please try again.');
-  if (!email.endsWith('@' + env.allowedDomain)) throw new HttpError(403, `Only @${env.allowedDomain} accounts can use this system.`);
-  return { email, name: info.name || email.split('@')[0] };
-}
-
-// Signed in with Google: a known user gets a session; a new one gets a short-lived ticket to fill the sign-up form.
-export async function googleLogin(credential) {
-  const g = await verifyGoogle(credential);
-  const row = await prisma.user.findUnique({ where: { email: g.email } });
-  if (row) return startSession(row);
-  const signup = jwt.sign({ purpose: 'signup', email: g.email, name: g.name }, env.jwtSecret, { expiresIn: '30m' });
-  return { needsRegister: true, signup, email: g.email, name: g.name };
-}
-
-function signupEmail(ticket) {
-  try {
-    const t = jwt.verify(String(ticket || ''), env.jwtSecret);
-    if (t.purpose === 'signup' && t.email) return t.email;
-  } catch { /* falls through */ }
-  throw new HttpError(401, 'Your sign-up session has expired. Click "Sign in with Google" again.');
-}
-
-// ---------- approval password ----------
-// A new 6-character approval password. `chosen` = typed by the Admin (the backup when email does not work);
+// ---------- password reset ----------
+// A new 6-character password. `chosen` = typed by the Admin (the backup when email does not work);
 // otherwise one is made and emailed. Returns { emailed } so the screen can say if the mail went out.
 export async function newPassword(row, chosen) {
   if (chosen !== undefined && chosen !== null && chosen !== '') {
@@ -146,11 +108,7 @@ export async function newPassword(row, chosen) {
 //SignUp 
 // The new user is saved as "pending". The Admin gets an email, then authorises them and gives a role.
 export async function registerUser(form) {
-  // with Google sign-in on, the email comes from Google (the ticket), never from the form, and no password is chosen
-  const google = !!env.googleClientId;
-  let email = google ? signupEmail(form.signup) : String(form.email || '').trim().toLowerCase();
-  if (google) form = { ...form, password: '' };
-  if (!email) throw new HttpError(400, 'Enter your college email.');
+  let email = String(form.email || '').trim().toLowerCase();
   if (!email.includes('@')) email += '@iitrpr.ac.in';
   if (!email.endsWith('@iitrpr.ac.in')) throw new HttpError(400, 'Use your IIT Ropar email.');
   if (await prisma.user.findUnique({ where: { email } })) throw new HttpError(409, 'This email is already registered.');
