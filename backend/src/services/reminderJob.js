@@ -6,7 +6,8 @@
 import cron from 'node-cron';
 import { prisma } from '../config/prisma.js';
 import { env } from '../config/env.js';
-import { sendMail, mails } from './emailService.js';
+import { sendTemplate, link } from './emailService.js';
+import { dstr } from '../../../shared/utils.js';
 import { getSetting } from './settingsService.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -30,7 +31,7 @@ export async function runReminders() {
     const holder = await prisma.user.findUnique({ where: { id: i.holderId } });
     if (!holder) continue;
     const days = Math.floor((now - i.updatedAt) / DAY);
-    await sendMail(holder.email, ...mails.stale({ no: i.number, id: i.id }, days));
+    await sendTemplate(holder.email, 'reminder_pending', { name: holder.name, indentNo: i.number, title: (i.data.indenter || {}).title || '', days, link: link('/indents/' + i.id) });
     await prisma.reminder.create({ data: { userId: holder.id, indentId: i.id, kind: 'pending_action', sendAt: now, sentAt: now } });
     sent += 1;
   }
@@ -43,7 +44,8 @@ export async function runReminders() {
     const owner = indent && (await prisma.user.findUnique({ where: { id: indent.createdById } }));
     if (!owner) continue;
     const late = o.dueDate < now;
-    await sendMail(owner.email, ...mails.poDue({ no: indent.number }, o.poNumber, late ? 'is overdue' : `is due within ${poDueDays} day${poDueDays > 1 ? 's' : ''}`));
+    await sendTemplate(owner.email, late ? 'po_overdue' : 'po_due_soon',
+      { name: owner.name, indentNo: indent.number, po: o.poNumber, dueDate: dstr(o.dueDate.toISOString()), link: link('/orders') });
     await prisma.reminder.create({ data: { userId: owner.id, indentId: indent.id, orderId: o.id, kind: 'po_due', sendAt: now, sentAt: now } });
     sent += 1;
   }

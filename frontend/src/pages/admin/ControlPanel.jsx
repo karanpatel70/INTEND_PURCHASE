@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLists } from '../../hooks/useLists.js';
 import { getLimits } from '../../api/forms.js';
 import { listIndents } from '../../api/indents.js';
+import { listBudgets, addBudgetHead } from '../../api/budgets.js';
 import { listUsers, addLimit, addListItem, removeListItem, getReminderSettings, saveReminderSettings } from '../../api/admin.js';
 import { isOpen, stages } from '@shared/workflow.js';
 import { inr, dstr, todayStr } from '../../utils/format.js';
@@ -12,7 +13,7 @@ import Icon from '../../components/ui/Icon.jsx';
 // and the dropdown lists. Saving anything is a preview for now: it only shows a message.
 const LIST_CARDS = [
   { id: 'department', title: 'Departments', hint: 'Shown on the sign-up page and on every indent.' },
-  { id: 'budgetHead', title: 'Budget heads', hint: 'The "Budget head" dropdown on the indent form.' },
+  { id: 'budgetHead', title: 'Budget heads', hint: 'The "Budget head" dropdown on the indent form. Each head belongs to a department (or to all). Its sanctioned amount is set on the Budgets page.' },
   { id: 'designation', title: 'Designations', hint: 'Suggestions on the sign-up page.' },
   { id: 'deliveryPeriod', title: 'Delivery periods', hint: 'Choices for the delivery time on forms and extensions.' },
 ];
@@ -83,12 +84,22 @@ function ListCard({ card, toast }) {
   const [gone, setGone] = useState([]);     // items removed on this screen
   const [value, setValue] = useState('');
   const items = [...(lists[card.id] || []), ...extra].filter((x) => !gone.includes(x));
+  // budget heads: each belongs to a department ('' = all departments)
+  const heads = card.id === 'budgetHead';
+  const [dept, setDept] = useState('');
+  const [deptOf, setDeptOf] = useState({});
+  useEffect(() => {
+    if (heads) listBudgets().then((rows) => setDeptOf(Object.fromEntries(rows.map((b) => [b.head, b.department])))).catch(() => {});
+  }, [heads]);
 
     async function add() {
     const v = value.trim();
     if (!v) return;
     if (items.some((x) => x.toLowerCase() === v.toLowerCase())) return toast('That item is already in the list.');
-    await addListItem(card.id, v);
+    if (heads) {
+      await addBudgetHead({ head: v, department: dept });
+      setDeptOf({ ...deptOf, [v]: dept });
+    } else await addListItem(card.id, v);
     setExtra([...extra, v]);
     setValue('');
     toast(`Added ${v}`);
@@ -105,10 +116,16 @@ function ListCard({ card, toast }) {
       <div className="muted small mb16">{card.hint}</div>
       <div className="lchips mb16">
         {items.map((it) => (
-          <span className="lchip" key={it}>{it}<button aria-label={`Remove ${it}`} onClick={() => remove(it)}><Icon name="x" size={12} /></button></span>
+          <span className="lchip" key={it}>{it}{heads && <span className="muted">&nbsp;· {deptOf[it] || 'All departments'}</span>}<button aria-label={`Remove ${it}`} onClick={() => remove(it)}><Icon name="x" size={12} /></button></span>
         ))}
       </div>
       <div className="row" style={{ gap: 8 }}>
+        {heads && (
+          <select className="sel" style={{ maxWidth: 170 }} value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Department of the new budget head">
+            <option value="">All departments</option>
+            {(lists.department || []).map((d) => <option key={d}>{d}</option>)}
+          </select>
+        )}
         <input className="inp" placeholder="Add a new item" value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label={`New ${card.title}`} />
         <Button variant="sec" onClick={add}>Add</Button>
       </div>

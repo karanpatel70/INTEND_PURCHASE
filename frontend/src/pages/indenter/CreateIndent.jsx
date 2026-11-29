@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useLists } from '../../hooks/useLists.js';
@@ -6,6 +6,7 @@ import { useLimits } from '../../hooks/useLimits.js';
 import { useFormTemplates } from '../../hooks/useFormTemplate.js';
 import { createIndent, getIndent, updateIndent } from '../../api/indents.js';
 import { sendWaitingFiles } from '../../api/attachments.js';
+import { budgetLookup } from '../../api/budgets.js';
 import { validateSection, withTotals } from '@shared/rules.js';
 import { inr } from '../../utils/format.js';
 import FormRenderer, { initialValues } from '../../components/forms/FormRenderer.jsx';
@@ -30,6 +31,25 @@ export default function CreateIndent() {
   const [indentNo, setIndentNo] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [kept, setKept] = useState(null);
+
+  // "Sanctioned budget" fills in from the budget of the chosen head (Budgets page). A head with no
+  // sanctioned amount fills nothing. A value typed by hand is kept; a value that differs gets a warning.
+  const [auto, setAuto] = useState({});
+  const lastAuto = useRef(undefined);
+  const head = values ? values.budgetHead : undefined;
+  useEffect(() => {
+    if (head === undefined) return;
+    const apply = (amount) => {
+      setValues((v) => {
+        const untouched = v.sanctioned === '' || v.sanctioned === undefined || v.sanctioned === null || String(v.sanctioned) === String(lastAuto.current);
+        lastAuto.current = amount;
+        return untouched ? { ...v, sanctioned: amount ?? '' } : v;
+      });
+      setAuto(amount === undefined ? {} : { sanctioned: amount });
+    };
+    if (!head) return apply(undefined);
+    budgetLookup(head).then((b) => apply(b && b.sanctioned !== null && b.sanctioned !== undefined ? b.sanctioned : undefined)).catch(() => {});
+  }, [head]);
   const ctx = { user, lists };
   const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
 
@@ -130,7 +150,7 @@ export default function CreateIndent() {
         <div className="alert info mb16"><Icon name="info" size={18} /><span>{template.note}</span></div>
       )}
 
-      <FormRenderer template={template} sectionKey="indenter" numberStart={1} values={values} onChange={setValue} errors={errors} ctx={ctx} />
+      <FormRenderer template={template} sectionKey="indenter" numberStart={1} values={values} onChange={setValue} errors={errors} ctx={ctx} auto={auto} />
       <FormRenderer template={template} sectionKey="accounts" numberStart={6} state="locked" lockNote="filled by Accounts" values={{}} onChange={() => {}} ctx={ctx} />
       <FormRenderer template={template} sectionKey="purchase" numberStart={7} state="locked" lockNote="filled by Purchase" values={{}} onChange={() => {}} ctx={ctx} />
 

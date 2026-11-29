@@ -6,10 +6,11 @@ import { wrap, HttpError } from '../middleware/errorHandler.js';
 import { validate } from '../middleware/validate.js';
 import { requireLogin } from '../middleware/auth.js';
 import { requireRole } from '../middleware/roles.js';
-import { listApiUsers, roleFromKey, statusFromApi, departmentId, giveFirstPassword } from '../services/authService.js';
+import { listApiUsers, roleFromKey, statusFromApi, departmentId, giveFirstPassword, tellDeclined } from '../services/authService.js';
 import { listCurrentLimits, addLimit } from '../services/limitService.js';
 import { logAction } from '../services/workflowEngine.js';
 import { getSetting, saveReminderSettings } from '../services/settingsService.js';
+import { MAIL_TYPES, SAMPLE, templates, saveTemplate, resetTemplate, renderTemplate } from '../services/emailService.js';
 
 //   GET  /api/admin/users          every user (also the ones waiting for approval)
 //   PUT  /api/admin/users/:id      { status, role, dept, desig }   authorise, block, decline, change role
@@ -18,6 +19,10 @@ import { getSetting, saveReminderSettings } from '../services/settingsService.js
 //   POST /api/admin/limits         { formCode, rule, amount, reason, effectiveFrom }  adds a NEW row, never edits
 //   GET  /api/admin/settings/reminders   { firstAfterDays, repeatDays, poDueDays }
 //   PUT  /api/admin/settings/reminders   same body; whole days from 1 to 60
+//   GET    /api/admin/mails          every mail type: { type, label, to, vars, subject, body, edited, defaults }
+//   PUT    /api/admin/mails/:type    { subject, body }   the Admin's own text for that mail
+//   DELETE /api/admin/mails/:type    back to the default text
+//   POST   /api/admin/mails/preview  { subject, body }   the mail with example values: { subject, html }
 //   POST   /api/admin/lists        { list, value }       add a dropdown value
 //   DELETE /api/admin/lists/:list/:value                 remove one
 const router = Router();
@@ -51,6 +56,7 @@ router.put('/users/:id', ...admin, wrap(async (req, res) => {
   if (row.id === Number(req.user.id) && change.status && change.status !== 'active') throw new HttpError(400, 'You cannot block yourself.');
   const saved = await prisma.user.update({ where: { id: row.id }, data: change });
   if (row.status !== 'active' && saved.status === 'active') await giveFirstPassword(saved);
+  if (row.status === 'pending' && saved.status === 'blocked') await tellDeclined(saved);
   await logAction(req.user.id, 'user_changed', row.email, { status: row.status, role: row.role }, change);
   res.json({ ok: true });
 }));
@@ -64,6 +70,33 @@ const limitSchema = z.object({
 router.post('/limits', ...admin, validate(limitSchema), wrap(async (req, res) => {
   await addLimit(req.body, req.user.id);
   await logAction(req.user.id, 'limit_added', req.body.formCode + ' / ' + req.body.rule, null, req.body);
+  res.json({ ok: true });
+}));
+
+// the emails the system sends
+router.get('/mails', ...admin, wrap(async (req, res) => {
+  const all = await templates();
+  res.json(Object.entries(all).map(([type, t]) => ({
+    type, label: t.label, to: t.to, vars: t.vars, subject: t.subject, body: t.body, edited: t.edited,
+    defaults: { subject: MAIL_TYPES[type].subject, body: MAIL_TYPES[type].body },
+  })));
+}));
+router.post('/mails/preview', ...admin, wrap(async (req, res) => {
+  const [subject, html] = renderTemplate({ subject: String(req.body.subject || ''), body: String(req.body.body || '') }, SAMPLE);
+  res.json({ subject, html });
+}));
+router.put('/mails/:type', ...admin, wrap(async (req, res) => {
+  try {
+    await saveTemplate(req.params.type, req.body || {});
+  } catch (e) {
+    throw new HttpError(400, e.message);
+  }
+  await logAction(req.user.id, 'mail_changed', req.params.type, null, req.body);
+  res.json({ ok: true });
+}));
+router.delete('/mails/:type', ...admin, wrap(async (req, res) => {
+  await resetTemplate(req.params.type);
+  await logAction(req.user.id, 'mail_reset', req.params.type, null, null);
   res.json({ ok: true });
 }));
 

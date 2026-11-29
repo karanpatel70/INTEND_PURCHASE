@@ -54,6 +54,7 @@ model ListItem {
   list  String
   value String
   users User[]
+  budgets Budget[] @relation("BudgetDepartment")
 
   @@unique([list, value])
 }
@@ -227,3 +228,33 @@ model Setting {
   value     Json
   updatedAt DateTime @default(now()) @updatedAt
 }
+
+// The money of one budget head (e.g. "Departmental grant, CSE"). The head belongs to one department,
+// or to none (institute-wide). sanctioned is set by the Admin or Accounts; null = not set yet.
+model Budget {
+  id           Int           @id @default(autoincrement())
+  head         String        @unique
+  departmentId Int?
+  department   ListItem?     @relation("BudgetDepartment", fields: [departmentId], references: [id])
+  sanctioned   Decimal?      @db.Decimal(14, 2)
+  updatedAt    DateTime      @default(now()) @updatedAt
+  entries      BudgetEntry[]
+}
+
+// Every change of a budget, oldest first: kind = sanction (new sanctioned amount), booked (an indent took
+// money when Accounts approved it), released (the money came back: indent cancelled, rejected, deleted ...).
+model BudgetEntry {
+  id       Int      @id @default(autoincrement())
+  budgetId Int
+  budget   Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  kind     String
+  amount   Decimal  @db.Decimal(14, 2)
+  indentId Int?
+  actorId  Int?
+  note     String?
+  at       DateTime @default(now())
+
+  @@index([budgetId], map: "BudgetEntry_budget")
+  @@index([indentId], map: "BudgetEntry_indent")
+}
+

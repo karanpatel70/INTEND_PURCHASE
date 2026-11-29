@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { listIndents } from '../../api/indents.js';
-import { roleLabel, initials, isAdmin, isIndenterOnly, canSeeOrders } from '../../utils/roles.js';
+import { roleLabel, initials, isAdmin, isIndenterOnly, canSeeOrders, isAccounts } from '../../utils/roles.js';
 import { isOpen } from '@shared/workflow.js';
 import Icon from '../ui/Icon.jsx';
 
@@ -11,6 +11,8 @@ const ADMIN_MENU = [
   ['/admin/indents', 'All indents', 'list'],
   ['/admin/users', 'Users', 'users'],
   ['/admin/control-panel', 'Control panel', 'shield'],
+  ['/budgets', 'Budgets', 'file'],
+  ['/admin/emails', 'Emails', 'send'],
 ];
 
 function menuFor(user) {
@@ -22,6 +24,7 @@ function menuFor(user) {
     ['/indents/new', 'Create indent', 'plus'],
     ['/track', 'Track indent', 'route'],
     ...(canSeeOrders(user) ? [['/orders', 'Purchase orders', 'list']] : []),
+    ...(isAccounts(user) ? [['/budgets', 'Budgets', 'file']] : []),
   ];
 }
 

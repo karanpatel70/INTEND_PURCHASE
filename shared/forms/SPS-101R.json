@@ -64,16 +64,6 @@
      "placeholder": "e.g. 24-port network switch"
     },
     {
-     "name": "approx",
-     "label": "Approx. cost",
-     "type": "display",
-     "width": "half",
-     "group": "Item details",
-     "calc": "approxCost",
-     "hint": "Adds up from the quotation table below.",
-     "hideInView": false
-    },
-    {
      "name": "cat",
      "label": "Category",
      "type": "radio",
@@ -338,9 +328,11 @@
     {
      "name": "head",
      "label": "Budget head",
-     "type": "text",
+     "type": "select",
      "width": "half",
-     "required": true
+     "required": true,
+     "optionsFrom": "budgetHead",
+     "placeholder": "Select a budget head"
     },
     {
      "name": "sanctioned",

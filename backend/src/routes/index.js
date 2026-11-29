@@ -10,6 +10,7 @@ import reminders from './reminders.js';
 import reports from './reports.js';
 import attachments from './attachments.js';
 import lists from './lists.js';
+import budgets from './budgets.js';
 
 const router = Router();
 
@@ -18,6 +19,7 @@ router.use('/auth', auth);
 router.use('/users', users);
 router.use('/admin', admin);
 router.use('/lists', lists);
+router.use('/budgets', budgets);
 router.use('/forms', forms);
 router.use('/indents', indents);
 router.use('/indents', indentActions);

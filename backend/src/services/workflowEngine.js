@@ -23,7 +23,8 @@ import { nameDesig } from '../../../shared/roles.js';
 import { loadIndent, getIndentFor, SECTIONS } from './indentView.js';
 import { getApiUser, listApiUsers } from './authService.js';
 import { getForm, checkSection } from './formService.js';
-import { sendMail, mails } from './emailService.js';
+import { sendTemplate, link } from './emailService.js';
+import { bookIndent, releaseIndent } from './budgetService.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -112,6 +113,8 @@ export function decide({ indent, actor, owner, target, action, payload = {}, poN
       if (!remark) fail('Give a reason for cancelling.');
       event('r', 'Cancelled the indent');
       Object.assign(patch, { stage: 'CANCELLED', holder: null, cancelIdx: st.step, cancel: { reason: remark, by: actor.id, t: now } });
+      // whoever had the indent is told it is cancelled
+      patch.notify = indent.holder && indent.holder !== indent.by ? [indent.holder] : [];
       break;
     }
     case 'fill': {
@@ -242,6 +245,7 @@ export async function performAction(id, actor, action, payload = {}) {
 
     if (action === 'delete') {
       if (!actor.tiers.includes('admin')) throw new HttpError(403, 'Only the Admin can delete an indent.');
+      await releaseIndent(tx, id, actor.id, 'Indent deleted by the Admin');
       await tx.attachment.deleteMany({ where: { indentId: Number(id) } });
       await tx.reminder.deleteMany({ where: { indentId: Number(id) } });
       await tx.indentHistory.deleteMany({ where: { indentId: Number(id) } });
@@ -270,6 +274,15 @@ export async function performAction(id, actor, action, payload = {}) {
     });
     if (saved.count === 0) throw new HttpError(409, 'Someone else just changed this indent. Reload the page and try again.');
     await addHistory(tx, { indentId: id, actorId: actor.id, action, fromStage: indent.stage, toStage: patch.stage, ...patch.event });
+    // budgets: Accounts AR/DR/JR approving books the money; the money comes back when the indent is
+    // cancelled or rejected, or when its Accounts section is cleared (resubmitted, reset by the Admin)
+    if (action === 'approve' && indent.stage === 'A_TOP' && indent.data.accounts) {
+      await bookIndent(tx, id, indent.data.accounts.head, indent.data.accounts.booked, actor.id);
+    } else if (patch.stage === 'CANCELLED' || patch.stage === 'REJECTED') {
+      await releaseIndent(tx, id, actor.id, patch.stage === 'CANCELLED' ? 'Indent cancelled' : 'Indent rejected');
+    } else if (patch.clear.includes('accounts')) {
+      await releaseIndent(tx, id, actor.id, action === 'reset' ? 'Admin restarted the approval' : 'Indent sent again from the start');
+    }
     if (patch.po) {
       await tx.purchaseOrder.create({
         data: {
@@ -278,7 +291,13 @@ export async function performAction(id, actor, action, payload = {}) {
         },
       });
     }
-    return { notify: patch.notify, no: indent.no, id: indent.id, kind: patch.stage === 'DONE' ? 'done' : patch.stage === 'REJECTED' ? 'rejected' : 'moved' };
+    const type = patch.stage === 'DONE' ? 'indent_completed' : action === 'reject' ? 'indent_rejected' : action === 'cancel' ? 'indent_cancelled'
+      : action === 'revise' ? 'indent_returned' : 'indent_waiting';
+    return {
+      notify: patch.notify, type, id: indent.id,
+      vars: { indentNo: indent.no, title: (indent.data.indenter || {}).title || '', by: actor.name, remark: patch.event ? patch.event.remark : '',
+        step: stages[patch.stage] ? stages[patch.stage].label : '', po: patch.po ? patch.po.number : '' },
+    };
   });
 
   if (!outcome.deleted) await sendNotifications(outcome);
@@ -286,13 +305,12 @@ export async function performAction(id, actor, action, payload = {}) {
 }
 
 // Emails go out AFTER the save, and a failed email never undoes an approval.
-async function sendNotifications({ notify, no, id, kind }) {
+//   indent_waiting (submit, approve, forward, reroute, reset), indent_returned (revise), indent_rejected,
+//   indent_cancelled (to whoever had it), indent_completed (PO generated, to the indenter)
+async function sendNotifications({ notify, type, id, vars }) {
+  if (!notify || !notify.length) return;
   const people = await prisma.user.findMany({ where: { id: { in: notify.map(Number) } } });
-  for (const p of people) {
-    if (kind === 'done') sendMail(p.email, ...mails.finished({ no, id }, 'the purchase order was generated'));
-    else if (kind === 'rejected') sendMail(p.email, ...mails.finished({ no, id }, 'it was rejected'));
-    else sendMail(p.email, ...mails.waiting({ no, id }));
-  }
+  for (const p of people) await sendTemplate(p.email, type, { ...vars, name: p.name, link: link('/indents/' + id) });
 }
 
 // The people for the dialog of approve / forward / revise

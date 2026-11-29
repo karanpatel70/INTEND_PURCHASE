@@ -15,6 +15,8 @@ import OrdersList from './pages/orders/OrdersList.jsx';
 import AdminIndents from './pages/admin/AdminIndents.jsx';
 import AdminUsers from './pages/admin/AdminUsers.jsx';
 import ControlPanel from './pages/admin/ControlPanel.jsx';
+import Budgets from './pages/budgets/Budgets.jsx';
+import Emails from './pages/admin/Emails.jsx';
 
 // Only a signed-in user gets past this. Everyone else is sent to the login page.
 function RequireLogin() {
@@ -44,6 +46,8 @@ export default function App() {
           <Route path="/admin/indents" element={<AdminIndents />} />
           <Route path="/admin/users" element={<AdminUsers />} />
           <Route path="/admin/control-panel" element={<ControlPanel />} />
+          <Route path="/budgets" element={<Budgets />} />
+          <Route path="/admin/emails" element={<Emails />} />
         </Route>
       </Route>
     </Routes>

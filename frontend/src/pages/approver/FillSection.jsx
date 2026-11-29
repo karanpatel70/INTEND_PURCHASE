@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useLists } from '../../hooks/useLists.js';
@@ -10,12 +10,19 @@ import FormRenderer, { SectionView, initialValues } from '../../components/forms
 import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
 import { PO_STD_TERMS, poDefaultCc } from '../../components/print/printModel.js';
+import { budgetLookup } from '../../api/budgets.js';
 
 // Answers copied from the indenter section, so the approver does not type them again.
 // The PO also starts with the standard terms and the usual CC list (they can be edited).
-function prefillFor(key, indent) {
+// Accounts: the numbers of the budget head (Budgets page) and the indent total as the amount to book.
+// Purchase: the financial sanction sought is the indent total.
+function prefillFor(key, indent, budget) {
   const d = indent.data.indenter;
-  if (key === 'accounts') return { head: d.budgetHead, sanctioned: d.sanctioned };
+  if (key === 'accounts') {
+    const set = budget && budget.sanctioned !== null && budget.sanctioned !== undefined;
+    return { head: d.budgetHead, booked: indent.total, ...(set ? { sanctioned: budget.sanctioned, available: budget.available } : {}) };
+  }
+  if (key === 'purchase') return { cfa: indent.total };
   if (key === 'po') {
     return {
       subject: d.title, vendor: d.vendor, qno: d.qno, qdate: d.qdate, items: d.items, gstPct: d.tax, deliverTo: d.caddr,
@@ -27,7 +34,7 @@ function prefillFor(key, indent) {
 
 // Owner: Rahul. ONE page for the Accounts, Purchase and PO sections. The indent's current step says which
 // section this person fills (shared/workflow.js: "fillSection"). The other sections are shown locked.
-// Saving is a preview for now: it checks the form, then goes back to the indent page.
+// Saving checks the form, saves the section, then goes back to the indent page.
 export default function FillSection() {
   const { id } = useParams();
   const { user } = useAuth();
@@ -37,6 +44,8 @@ export default function FillSection() {
   const [values, setValues] = useState(null);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
+  const [auto, setAuto] = useState({}); // values filled in automatically (a changed one gets a warning)
+  const lastHead = useRef(undefined);
   const template = useFormTemplate(indent && indent.formCode);
   const ctx = { user, lists };
 
@@ -50,8 +59,38 @@ export default function FillSection() {
   // the starting answers: what is already saved, or the defaults of the section
   useEffect(() => {
     if (!indent || !section || values) return;
-    setValues({ ...initialValues(section, ctx), ...prefillFor(key, indent), ...(indent.data[key] || {}) });
+    const start = (budget) => {
+      const filled = prefillFor(key, indent, budget);
+      setAuto(key === 'po' ? {} : filled);
+      // a saved answer wins over a filled one, but an empty saved answer does not
+      const saved = Object.fromEntries(Object.entries(indent.data[key] || {}).filter(([, v]) => v !== '' && v !== null && v !== undefined));
+      lastHead.current = saved.head || filled.head;
+      setValues({ ...initialValues(section, ctx), ...filled, ...saved });
+    };
+    if (key === 'accounts') budgetLookup(indent.data.indenter.budgetHead).then(start).catch(() => start(null));
+    else start(null);
   }, [indent, section]);
+
+  // Accounts chose another budget head: its sanctioned and available amounts are filled in
+  // (an amount typed by hand is kept). A head with no sanctioned amount empties them.
+  const accHead = key === 'accounts' && values ? values.head : undefined;
+  useEffect(() => {
+    if (accHead === undefined || accHead === lastHead.current) return;
+    lastHead.current = accHead;
+    budgetLookup(accHead).then((b) => {
+      const set = b && b.sanctioned !== null && b.sanctioned !== undefined;
+      const next = { sanctioned: set ? b.sanctioned : '', available: set ? b.available : '' };
+      setValues((v) => {
+        const out = { ...v };
+        for (const k of ['sanctioned', 'available']) {
+          const untouched = v[k] === '' || v[k] === undefined || v[k] === null || String(v[k]) === String(auto[k]);
+          if (untouched) out[k] = next[k];
+        }
+        return out;
+      });
+      setAuto((a) => ({ ...a, head: accHead, sanctioned: set ? b.sanctioned : undefined, available: set ? b.available : undefined }));
+    }).catch(() => {});
+  }, [accHead]);
 
   if (indent === false) return <div className="empty"><b>Indent not found</b>It may have been deleted.</div>;
   if (!indent || !template) return null;
@@ -101,7 +140,7 @@ export default function FillSection() {
       <SectionView section={template.sections[0]} values={indent.data.indenter} indent={indent} ctx={ctx} />
       {['accounts', 'purchase'].map((k) =>
         k === key
-          ? <FormRenderer key={k} template={template} sectionKey={k} state="editing" values={values} onChange={setValue} errors={errors} ctx={ctx} />
+          ? <FormRenderer key={k} template={template} sectionKey={k} state="editing" values={values} onChange={setValue} errors={errors} ctx={ctx} auto={auto} />
           : locked(k)
       )}
       {showPO && (key === 'po'
@@ -111,7 +150,7 @@ export default function FillSection() {
       <div style={{ height: 70 }} />
       <div className="stickybar">
         <div className="in">
-          <div className="muted small">Saving is a preview for now. The backend will store it later.</div>
+          <div className="muted small">Values marked in yellow were changed from the automatic ones.</div>
           <div className="row">
             <Button variant="sec" onClick={() => navigate(`/indents/${id}`)}>Cancel</Button>
             <Button variant="gold" icon="check" onClick={save}>Save and close</Button>

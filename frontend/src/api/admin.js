@@ -12,6 +12,12 @@ export const addLimit = (body) => api('/admin/limits', { method: 'POST', body })
 export const getReminderSettings = () => api('/admin/settings/reminders');
 export const saveReminderSettings = (body) => api('/admin/settings/reminders', { method: 'PUT', body });
 
+// the emails the system sends (Admin can change the subject and text of each type)
+export const getMails = () => api('/admin/mails');
+export const saveMail = (type, body) => api(`/admin/mails/${type}`, { method: 'PUT', body });
+export const resetMail = (type) => api(`/admin/mails/${type}`, { method: 'DELETE' });
+export const previewMail = (body) => api('/admin/mails/preview', { method: 'POST', body });
+
 // dropdown lists
 export const addListItem = (list, value) => api('/admin/lists', { method: 'POST', body: { list, value } });
 export const removeListItem = (list, value) => api(`/admin/lists/${encodeURIComponent(list)}/${encodeURIComponent(value)}`, { method: 'DELETE' });

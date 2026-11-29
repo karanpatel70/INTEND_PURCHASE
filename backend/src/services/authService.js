@@ -5,7 +5,7 @@ import { prisma, toId } from '../config/prisma.js';
 import { env } from '../config/env.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { ROLES } from '../../../shared/roles.js';
-import { sendMail, mails } from './emailService.js';
+import { sendTemplate, link } from './emailService.js';
 
 // The database has a Role (indenter, acc_top ...). The frontend has a role key (ind, a_top ...). This table joins them.
 const ROLE_TO_KEY = { admin: 'admin', registrar: 'reg', hod: 'hod', indenter: 'ind', acc_top: 'a_top', acc_mid: 'a_mid', acc_low: 'a_low', pur_top: 'p_top', pur_mid: 'p_mid', pur_low: 'p_low' };
@@ -100,14 +100,22 @@ export async function registerUser(form) {
     },
   });
   const admins = await prisma.user.findMany({ where: { role: 'admin', status: 'active' } });
-  for (const a of admins) sendMail(a.email, ...mails.newSignup(form.name, email, form.req));
+  for (const a of admins) await sendTemplate(a.email, 'signup_admin', { name: a.name, person: form.name, email, role: form.req || 'not given', link: link('/admin/users') });
   return { ok: true, email: email.split('@')[0] };
 }
 
-// Called by the Admin when a user becomes active. If they never chose a password, we make one and email it.
+// Called when the Admin approves a user (or creates one). Always emails "account approved";
+// if they never chose a password, one is made and sent in the same mail.
 export async function giveFirstPassword(row) {
-  if (row.passwordHash) return;
-  const temp = randomPassword();
-  await prisma.user.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(temp) } });
-  sendMail(row.email, ...mails.authorised(row.name, temp));
+  let temp = '';
+  if (!row.passwordHash) {
+    temp = randomPassword();
+    await prisma.user.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(temp) } });
+  }
+  await sendTemplate(row.email, 'account_approved', { name: row.name, email: row.email, password: temp, link: link('/login') });
+}
+
+// Called when the Admin declines a sign-up request.
+export async function tellDeclined(row) {
+  await sendTemplate(row.email, 'account_declined', { name: row.name, email: row.email });
 }
