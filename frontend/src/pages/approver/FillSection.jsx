@@ -11,6 +11,7 @@ import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
 import { PO_STD_TERMS, poDefaultCc } from '../../components/print/printModel.js';
 import { budgetLookup } from '../../api/budgets.js';
+import { useUI } from '../../context/UIContext.jsx';
 
 // Answers copied from the indenter section, so the approver does not type them again.
 // The PO also starts with the standard terms and the usual CC list (they can be edited).
@@ -43,11 +44,11 @@ export default function FillSection() {
   const [indent, setIndent] = useState(null);
   const [values, setValues] = useState(null);
   const [errors, setErrors] = useState({});
-  const [message, setMessage] = useState('');
+  const { toast } = useUI();
   const [auto, setAuto] = useState({}); // values filled in automatically (a changed one gets a warning)
   const lastHead = useRef(undefined);
   const template = useFormTemplate(indent && indent.formCode);
-  const ctx = { user, lists };
+  const ctx = { user, lists, indentId: id };
 
   useEffect(() => {
     getIndent(id).then(setIndent).catch(() => setIndent(false));
@@ -100,7 +101,6 @@ export default function FillSection() {
   if (!values) return null;
 
   const filledNote = (k) => (indent.data[k] ? 'Filled by ' + indent.people[indent.data[k].by].name : 'Not filled yet');
-  const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
 
   function setValue(name, value) {
     setValues((v) => ({ ...v, [name]: value }));
@@ -111,7 +111,7 @@ export default function FillSection() {
     const found = validateSection(section, withTotals(section, values));
     setErrors(found);
     if (Object.keys(found).length) {
-      toast('Some fields need attention. They are marked in red.');
+      toast('Some fields need attention. They are marked in red.', 'error');
       return setTimeout(() => document.querySelector('.field.bad')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
     }
     await doAction(id, 'fill', { section: key, values });
@@ -157,7 +157,6 @@ export default function FillSection() {
           </div>
         </div>
       </div>
-      {message && <div className="toast"><Icon name="check" size={18} />{message}</div>}
     </>
   );
 }

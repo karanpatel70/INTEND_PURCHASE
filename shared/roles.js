@@ -39,3 +39,12 @@ export const ROLE_ORDER = [
   'Admin', 'Registrar (approving authority)', 'HOD', 'Indenter', 'Accounts: AR/DR/JR', 'Accounts: JAO/AO',
   'Accounts: JAA/SAA', 'Purchase: AR/DR/JR', 'Purchase: JS/Supdt.', 'Purchase: OA/JA/SA', 'Not assigned',
 ];
+
+// Accounts roles belong to the Accounts department and Purchase roles to Purchase. Picking one fills the other.
+export const deptForRole = (key) => (key[0] === 'a' && key[1] === '_' ? 'Accounts' : key[0] === 'p' && key[1] === '_' ? 'Purchase' : null);
+export function roleForDept(dept, key) {
+  const side = deptForRole(key);
+  if (dept === 'Accounts') return side === 'Accounts' ? key : 'a_low';
+  if (dept === 'Purchase') return side === 'Purchase' ? key : 'p_low';
+  return side ? 'ind' : key; // moved out of Accounts/Purchase: their old section role no longer fits
+}

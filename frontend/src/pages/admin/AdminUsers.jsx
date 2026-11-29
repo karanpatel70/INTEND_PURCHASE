@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { listUsers, saveUser } from '../../api/admin.js';
 import { useLists } from '../../hooks/useLists.js';
-import { ROLES, ROLE_ORDER, roleLabel, roleOf, nameDesig, initials } from '../../utils/roles.js';
+import { ROLES, ROLE_ORDER, roleLabel, roleOf, nameDesig, initials, deptForRole, roleForDept } from '../../utils/roles.js';
 import Modal from '../../components/ui/Modal.jsx';
 import Field from '../../components/ui/Field.jsx';
 import Button from '../../components/ui/Button.jsx';
 import { Chip } from '../../components/ui/StatusChip.jsx';
 import Icon from '../../components/ui/Icon.jsx';
+import { useUI } from '../../context/UIContext.jsx';
 
 // Admin: all users. Pick one on the left to change role, department or designation,
 // or to authorise, block or decline. Saving is a preview for now: it shows a message only.
@@ -19,10 +20,9 @@ export default function AdminUsers() {
   const [filter, setFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
   const [adding, setAdding] = useState(false);
-  const [message, setMessage] = useState('');
+  const { toast } = useUI();
 
   useEffect(() => { listUsers().then(setUsers); }, []);
-  const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
   const selected = users.find((u) => u.id === selectedId);
 
   const shown = useMemo(() => {
@@ -52,7 +52,7 @@ export default function AdminUsers() {
           <div className="toolbar">
             <div className="search">
               <Icon name="search" size={16} />
-              <input className="inp" placeholder="Search name, email or department" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
+              <input className="inp" type="search" name="q-search" autoComplete="off" placeholder="Search name, email or department" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
             </div>
             <select className="sel" style={{ width: 'auto' }} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by status">
               <option value="all">All</option>
@@ -89,16 +89,20 @@ export default function AdminUsers() {
         </div>
       </div>
       {adding && <AddUserDialog lists={lists} onClose={() => setAdding(false)} onDone={async () => { setAdding(false); setUsers(await listUsers()); toast('User added'); }} />}
-      {message && <div className="toast"><Icon name="check" size={18} />{message}</div>}
     </>
   );
 }
 
 function Profile({ user, lists, change }) {
-  const [role, setRole] = useState(roleOf(user));
-  const [dept, setDept] = useState(user.dept);
+  // a waiting user shows the role they asked for when signing up
+  const startRole = user.status === 'authorised' ? roleOf(user) : user.role || 'none';
+  const [role, setRoleOnly] = useState(startRole);
+  const [dept, setDeptOnly] = useState(user.dept);
+  // an Accounts or Purchase role fills the department, and the department fills the role
+  const setRole = (k) => { setRoleOnly(k); if (deptForRole(k)) setDeptOnly(deptForRole(k)); };
+  const setDept = (d) => { setDeptOnly(d); if (role !== 'admin' && role !== 'none') setRoleOnly(roleForDept(d, role)); };
   const [desig, setDesig] = useState(user.desig || '');
-  const changed = role !== roleOf(user) || dept !== user.dept || desig.trim() !== (user.desig || '');
+  const changed = role !== startRole || dept !== user.dept || desig.trim() !== (user.desig || '');
 
   return (
     <>
@@ -143,6 +147,8 @@ function AddUserDialog({ lists, onClose, onDone }) {
   const [form, setForm] = useState({ name: '', email: '', dept: '', role: 'ind' });
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const setRole = (e) => { const role = e.target.value; setForm({ ...form, role, dept: deptForRole(role) || form.dept }); };
+  const setDept = (e) => { const dept = e.target.value; setForm({ ...form, dept, role: form.role === 'admin' ? 'admin' : roleForDept(dept, form.role) }); };
 
   async function submit() {
     if (!form.name.trim() || !form.email.trim() || !form.dept) return setError('Fill in the name, the college email and the department.');
@@ -164,13 +170,13 @@ function AddUserDialog({ lists, onClose, onDone }) {
         </div>
       </Field>
       <Field label="Department" htmlFor="ad">
-        <select id="ad" className="sel" value={form.dept} onChange={set('dept')}>
+        <select id="ad" className="sel" value={form.dept} onChange={setDept}>
           <option value="">Select a department</option>
           {lists.department.map((d) => <option key={d}>{d}</option>)}
         </select>
       </Field>
       <Field label="Role" htmlFor="ar">
-        <select id="ar" className="sel" value={form.role} onChange={set('role')}>
+        <select id="ar" className="sel" value={form.role} onChange={setRole}>
           {Object.entries(ROLES).filter(([k]) => k !== 'none').map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}
         </select>
       </Field>

@@ -34,6 +34,7 @@ export function toApiUser(row, deptName = '') {
     // a waiting user has no tiers: they cannot do anything until the Admin gives a role
     tiers: status === 'authorised' ? ROLES[key].tiers : [],
     status,
+    role: key, // the role saved for them (for a waiting user: the role they asked for)
     roleLabel: status === 'authorised' ? ROLES[key].label : ROLES.none.label,
   };
 }
@@ -89,6 +90,8 @@ export async function registerUser(form) {
   if (!email.includes('@')) email += '@iitrpr.ac.in';
   if (!email.endsWith('@iitrpr.ac.in')) throw new HttpError(400, 'Use your IIT Ropar email.');
   if (await prisma.user.findUnique({ where: { email } })) throw new HttpError(409, 'This email is already registered.');
+  // the role they asked for is saved, so the Admin sees it filled in (never Admin; "not sure" = Indenter)
+  const wanted = form.req && form.req !== 'admin' && KEY_TO_ROLE[form.req] ? KEY_TO_ROLE[form.req] : 'indenter';
   await prisma.user.create({
     data: {
       name: form.name.trim(),
@@ -96,11 +99,12 @@ export async function registerUser(form) {
       designation: form.desig || null,
       departmentId: await departmentId(prisma, form.dept),
       passwordHash: form.password ? await hashPassword(form.password) : null,
+      role: wanted,
       status: 'pending',
     },
   });
   const admins = await prisma.user.findMany({ where: { role: 'admin', status: 'active' } });
-  for (const a of admins) await sendTemplate(a.email, 'signup_admin', { name: a.name, person: form.name, email, role: form.req || 'not given', link: link('/admin/users') });
+  for (const a of admins) await sendTemplate(a.email, 'signup_admin', { name: a.name, person: form.name, email, role: ROLES[form.req] ? ROLES[form.req].label : 'not given', link: link('/admin/users') });
   return { ok: true, email: email.split('@')[0] };
 }
 

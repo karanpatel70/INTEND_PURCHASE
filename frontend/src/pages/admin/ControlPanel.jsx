@@ -8,6 +8,8 @@ import { isOpen, stages } from '@shared/workflow.js';
 import { inr, dstr, todayStr } from '../../utils/format.js';
 import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
+import AmountHint from '../../components/ui/AmountHint.jsx';
+import { useUI } from '../../context/UIContext.jsx';
 
 // Admin: the settings the forms depend on. An overview, the price limits per form,
 // and the dropdown lists. Saving anything is a preview for now: it only shows a message.
@@ -19,8 +21,7 @@ const LIST_CARDS = [
 ];
 
 export default function ControlPanel() {
-  const [message, setMessage] = useState('');
-  const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
+  const { toast } = useUI();
   return (
     <>
       <div className="hello">
@@ -35,7 +36,6 @@ export default function ControlPanel() {
       <div className="lgrid" style={{ marginTop: 16 }}>
         {LIST_CARDS.map((c) => <ListCard key={c.id} card={c} toast={toast} />)}
       </div>
-      {message && <div className="toast"><Icon name="check" size={18} />{message}</div>}
     </>
   );
 }
@@ -95,7 +95,7 @@ function ListCard({ card, toast }) {
     async function add() {
     const v = value.trim();
     if (!v) return;
-    if (items.some((x) => x.toLowerCase() === v.toLowerCase())) return toast('That item is already in the list.');
+    if (items.some((x) => x.toLowerCase() === v.toLowerCase())) return toast('That item is already in the list.', 'error');
     if (heads) {
       await addBudgetHead({ head: v, department: dept });
       setDeptOf({ ...deptOf, [v]: dept });
@@ -177,6 +177,7 @@ function LimitsCard({ toast }) {
         <div className="fw-third">
           <label className="lbl" htmlFor="la">New amount (₹)</label>
           <input id="la" className="inp" type="number" min="1" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} />
+          <AmountHint value={draft.amount} />
         </div>
         <div className="fw-third">
           <label className="lbl" htmlFor="lf">Applies from</label>

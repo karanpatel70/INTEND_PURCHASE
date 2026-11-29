@@ -88,7 +88,7 @@ export default function Dashboard() {
         <div className="toolbar">
           <div className="search">
             <Icon name="search" size={16} />
-            <input className="inp" placeholder="Search by indent number, item or indenter" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search indents" />
+            <input className="inp" type="search" name="q-search" autoComplete="off" placeholder="Search by indent number, item or indenter" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search indents" />
           </div>
         </div>
         <div className="tablewrap">

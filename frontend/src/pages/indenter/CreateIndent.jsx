@@ -13,13 +13,14 @@ import FormRenderer, { initialValues } from '../../components/forms/FormRenderer
 import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
 import Modal from '../../components/ui/Modal.jsx';
+import { useUI } from '../../context/UIContext.jsx';
 
 // Owner: Rahul. Create a new indent (or edit a draft / returned one: /indents/:id/edit).
 // There is NO form-specific code here. The fields come from the chosen form's JSON template.
 export default function CreateIndent() {
   const { id } = useParams(); // present when editing
   const { user } = useAuth();
-  const [message, setMessage] = useState('');
+  const { toast } = useUI();
   const navigate = useNavigate();
   const [lists] = useLists();
   const forms = useFormTemplates();
@@ -50,8 +51,7 @@ export default function CreateIndent() {
     if (!head) return apply(undefined);
     budgetLookup(head).then((b) => apply(b && b.sanctioned !== null && b.sanctioned !== undefined ? b.sanctioned : undefined)).catch(() => {});
   }, [head]);
-  const ctx = { user, lists };
-  const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
+  const ctx = { user, lists, indentId: id };
 
   const template = forms.find((f) => f.code === formCode);
 
@@ -97,12 +97,12 @@ export default function CreateIndent() {
       const found = validateSection(section, withTotal);
       setErrors(found);
       if (Object.keys(found).length) {
-        toast('Some fields need attention. They are marked in red.');
+        toast('Some fields need attention. They are marked in red.', 'error');
         return setTimeout(() => document.querySelector('.field.bad')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
       }
       if (overLimit) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        return toast("The total is above this form's limit.");
+        return toast("The total is above this form's limit.", 'error');
       }
       if (!confirmed) return setConfirm(true);
     }
@@ -110,7 +110,7 @@ export default function CreateIndent() {
       const data = { indenter: withTotal };
       const saved = id ? await updateIndent(id, user, formCode, data, submit) : await createIndent(user, formCode, data, submit);
       const failed = await sendWaitingFiles(saved.id, withTotal.docs);
-      if (failed.length) toast(`Saved, but these files were not uploaded: ${failed.join(', ')}`);
+      if (failed.length) toast(`Saved, but these files were not uploaded: ${failed.join(', ')}`, 'error');
       if (submit) {
         toast(`${saved.no} sent for approval`);
         navigate(`/indents/${saved.id}`);
@@ -120,7 +120,7 @@ export default function CreateIndent() {
       }
     } catch (err) {
       if (err.errors) setErrors(err.errors);
-      toast(err.message);
+      toast(err.message, 'error');
     }
   }
 
@@ -174,7 +174,6 @@ export default function CreateIndent() {
           <p style={{ margin: 0 }}>Send this indent to your HOD for approval? You cannot edit it after it is sent, unless it is returned to you.</p>
         </Modal>
       )}
-      {message && <div className="toast"><Icon name="check" size={18} />{message}</div>}
     </>
   );
 }

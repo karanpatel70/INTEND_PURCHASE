@@ -55,7 +55,7 @@ export default function MyIndents() {
         <div className="toolbar">
           <div className="search">
             <Icon name="search" size={16} />
-            <input className="inp" placeholder="Search by indent number or item" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search my indents" />
+            <input className="inp" type="search" name="q-search" autoComplete="off" placeholder="Search by indent number or item" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search my indents" />
           </div>
         </div>
         <div className="tablewrap">

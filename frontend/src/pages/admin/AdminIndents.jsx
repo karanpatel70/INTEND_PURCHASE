@@ -10,6 +10,7 @@ import StatusChip from '../../components/ui/StatusChip.jsx';
 import HistoryList from '../../components/ui/HistoryList.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
+import { useUI } from '../../context/UIContext.jsx';
 
 // Admin: every indent in the system. Pick one on the left, see its details and act on it on the right.
 // Reroute and Delete open their dialogs but only show a message for now (preview).
@@ -21,13 +22,12 @@ export default function AdminIndents() {
   const [sort, setSort] = useState('new');
   const [selected, setSelected] = useState(null); // the full indent
   const [dialog, setDialog] = useState(null);
-  const [message, setMessage] = useState('');
+  const { toast } = useUI();
 
   useEffect(() => {
     listIndents().then(setRows);
     listUsers().then(setPeople);
   }, []);
-  const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -72,7 +72,7 @@ export default function AdminIndents() {
           <div className="toolbar">
             <div className="search">
               <Icon name="search" size={16} />
-              <input className="inp" placeholder="Search number, item or name" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search indents" />
+              <input className="inp" type="search" name="q-search" autoComplete="off" placeholder="Search number, item or name" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search indents" />
             </div>
             <select className="sel" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
               <option value="new">Newest first</option>
@@ -121,7 +121,6 @@ export default function AdminIndents() {
         </div>
       </div>
       {dialog && <PasswordDialog {...dialog} onClose={() => setDialog(null)} />}
-      {message && <div className="toast"><Icon name="check" size={18} />{message}</div>}
     </>
   );
 }
