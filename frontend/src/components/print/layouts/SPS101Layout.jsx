@@ -2,7 +2,7 @@ import { Children } from 'react';
 import formData from '../formData.json';
 import { printModel, nameDesigDept } from '../printModel.js';
 import { dmy, dstr, hm, nIN, inWords } from '../printHelper.js';
-import { FS, LH, lineH, wrap, fits, rowAt, growth, makeLayout } from '../formReflow.js';
+import { FS, LH, lineH, wrap, fits, rowAt, growth, makeLayout, textWidth } from '../formReflow.js';
 
 // The official SPS-101 and SPS-101(R) pages, drawn the same as the printed PDF.
 // formData.json holds every line, word and tick box of the blank form (positions in pt, Letter page).
@@ -13,7 +13,7 @@ const { FORMDATA, LAY } = formData;
 const MODES = ['telephone', 'email', 'spotvisit', 'vendorswebsite', 'gem'];
 const plain = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');
 const ANNEX = 'As per annexure';
-const PAGE_LIMIT = 772;// lowest y page 1 may use before the Accounts box moves to a new page
+const PAGE_LIMIT = 776;// lowest y page 1 may use before the Accounts box moves to a new page
 
 // box widths of the answers that must stay on one line (a blank inside a printed sentence)
 const W = { vendor: 136, qno: 88, country: 155, item: 260, title: 236, purpose: 236, gemReason: 433 };
@@ -78,16 +78,38 @@ const lineLayer = (rects) => (
   </svg>
 );
 
-// the blank form (lines, printed words, Hindi heading), moved by the page layout
-function blank(L, page) {
+// Title underlines (e.g. "For use by Accounts Section") sit very close to the letters.
+// Each one moves down a little (UL_GAP) and gets some extra space below it (UL_SPACE);
+// a box under the title grows by the same amount. The small "SPS-101" label at the top only moves its line.
+const UL_GAP = 1.5;
+const UL_SPACE = 2;
+function titleLines(page) {
+  const rows = [];
+  const nudge = new Set();
+  page.r
+    .filter((r) => r[3] > 0.6 && r[3] < 1.3 && r[2] < 450)
+    .filter((r) => page.w.some((w) => w[4] === 'b' && w[1] >= r[0] - 2 && w[1] <= r[0] + r[2] && w[2] < r[1] && w[2] > r[1] - 14))
+    .forEach((r) => {
+      if (r[1] < 30) nudge.add(r);
+      else rows.push({ bottom: r[1], extra: UL_GAP }, { bottom: r[1] + 0.7, extra: UL_SPACE });
+    });
+  return { rows, nudge };
+}
+
+// the blank form (lines, printed words, Hindi heading), moved by the page layout.
+// skip = printed words not to draw (they are written again by the layout)
+function blank(L, page, skip = new Set()) {
   const out = [];
   const rects = [[], []];
+  const { nudge } = titleLines(page);
   page.r.forEach((r) => {
     const at = L.pos(r[1]);
-    rects[at.p].push([r[0], at.y, r[2], r[3] + L.ext(r[1], r[3])]);
+    // only lines that run down (box sides) get longer when a row grows; flat lines keep their thickness
+    rects[at.p].push([r[0], at.y + (nudge.has(r) ? UL_GAP : 0), r[2], r[3] + (r[3] >= 2 ? L.ext(r[1], r[3]) : 0)]);
   });
   rects.forEach((list, p) => list.length && out.push({ p, el: lineLayer(list) }));
   page.w.forEach((w) => {
+    if (skip.has(w)) return;
     const at = L.pos(w[2]);
     out.push({ p: at.p, el: <i className={w[4]} style={{ left: `${w[1]}pt`, top: `${at.y}pt`, fontSize: `${w[3]}pt` }}>{w[0]}</i> });
   });
@@ -156,7 +178,8 @@ function pageOne(m, F, page, R) {
 
   const lowest = Math.max(...page.r.map((r) => r[1] + r[3]), ...page.w.map((w) => w[2] + w[3]));
   const breakAt = Math.max(...page.w.filter((w) => w[0] === 'For' && w[2] > F.del).map((w) => w[2])) - 2.5;
-  const L = makeLayout(Object.entries(rows).map(([bottom, extra]) => ({ bottom: +bottom, extra })), { breakAt, limit: PAGE_LIMIT, lowest });
+  const all = [...Object.entries(rows).map(([bottom, extra]) => ({ bottom: +bottom, extra })), ...titleLines(page).rows];
+  const L = makeLayout(all, { breakAt, limit: PAGE_LIMIT, lowest });
 
   const out = blank(L, page);
   const add = (...x) => out.push(...x.flat(Infinity).filter(Boolean));
@@ -210,7 +233,8 @@ function pageOne(m, F, page, R) {
     add(ov(L, 546, F.ac[3], nIN(num(a.available) - num(a.booked)), { w: 300, al: 'r' }));
   }
   if (F.accPage === 0) add(accountsSigns(L, m, F));
-  return { out, split: L.split };
+  // where the moved part ends on the continuation page (page 2 may continue below it)
+  return { out, split: L.split, end: L.split ? L.pos(lowest).y : 0 };
 }
 
 function accountsSigns(L, m, F) {
@@ -219,29 +243,87 @@ function accountsSigns(L, m, F) {
 }
 
 // ---------------------------------------------------------------- page 2
-// (SPS-101(R)) the Accounts signatures, the Purchase section and the final approval
-function pageTwo(m, F, page) {
+// (SPS-101(R)) the Accounts signatures, the Purchase section and the final approval.
+// "dy" moves the whole page down (used when it continues below the Accounts box on the continuation page).
+function pageTwo(m, F, page, dy = 0) {
   const P = F.p2;
-  const L = makeLayout([], {});
-  const out = blank(L, page);
+  const T = makeLayout(titleLines(page).rows, {});
+  const L = { pos: (y) => ({ p: 0, y: T.pos(y).y + dy }), ext: T.ext };
+  const words = m.pur && m.pur.cfa !== undefined && m.pur.cfa !== '' ? inWords(m.pur.cfa) : null;
+  const long = words && rupeesSentence(page, P.rs, words);
+  const out = blank(L, page, long ? long.skip : undefined);
   const add = (...x) => out.push(...x.flat(Infinity).filter(Boolean));
   if (F.accPage === 1) add(accountsSigns(L, m, F));
   if (m.pur) {
-    add(ov(L, 133, P.pg, m.pur.from, { w: 28, fit: 1 }), ov(L, 175, P.pg, m.pur.to, { w: 28, fit: 1 }));
-    if (m.pur.cfa !== undefined && m.pur.cfa !== '') {
-      add(ov(L, 249, P.rs, nIN(m.pur.cfa), { w: 78, al: 'c', fit: 1 }), ov(L, 399, P.rs, inWords(m.pur.cfa), { w: 138, al: 'c', fit: 1 }));
+    // the blanks are underscores inside the printed sentence; answers sit centred on them
+    const [from = { x: 147, w: 28 }, to = { x: 189, w: 30 }] = blanks(page, P.pg);
+    add(ov(L, from.x, P.pg, m.pur.from, { w: from.w, al: 'c' }), ov(L, to.x, P.pg, m.pur.to, { w: to.w, al: 'c' }));
+    if (words) {
+      const [rs = { x: 249, w: 78 }, blank2 = { x: 399, w: 138 }] = blanks(page, P.rs);
+      add(ov(L, rs.x, P.rs, nIN(m.pur.cfa), { w: rs.w, al: 'c' }));
+      if (!long) add(ov(L, blank2.x, P.rs, words, { w: blank2.w, al: 'c' }));
+      else {
+        // too long for the blank: the rest of the sentence flows after the amount, like typed text
+        const s = long;
+        const top = L.pos(P.rs).y - (s.lh - s.fs * 1.107) / 2;
+        add({
+          p: 0,
+          el: (
+            <span
+              className="fv"
+              style={{ left: `${s.left}pt`, top: `${top}pt`, width: `${s.right - s.left}pt`, fontSize: `${s.fs}pt`, lineHeight: `${s.lh}pt`,
+                whiteSpace: 'normal', overflow: 'visible', textAlign: 'justify', textIndent: `${s.indent}pt` }}
+            >
+              (Rupees <span style={{ textDecoration: 'underline' }}>{words}</span> only) {s.tail}
+            </span>
+          ),
+        });
+      }
     }
   }
   const ps = m.signs.purchase || {};
   add(stamp(L, m, ps.p_low, 94, P.lab - 21, 'l', 190), stamp(L, m, ps.p_mid, 315, P.lab - 21, 'c', 190), stamp(L, m, ps.p_top, 536, P.lab - 21, 'r', 190));
   if (m.signs.final) {
     // approved: strike "Not Approved"
-    add({ p: 0, el: lineLayer([[488, P.app + 5.6, 57, 0.9]]) }, stamp(L, m, m.signs.final, 545, P.hod - 21, 'r', 220));
+    add({ p: 0, el: lineLayer([[488, L.pos(P.app + 5.6).y, 57, 0.9]]) }, stamp(L, m, m.signs.final, 545, P.hod - 21, 'r', 220));
   } else if (m.stage === 'REJECTED' && m.rejIdx === 4) {
     // rejected at the final step: strike "Approved"
-    add({ p: 0, el: lineLayer([[441, P.app + 5.6, 40, 0.9]]) });
+    add({ p: 0, el: lineLayer([[441, L.pos(P.app + 5.6).y, 40, 0.9]]) });
   }
   return out;
+}
+
+// "(Rupees ______only) for the / above purchase.": when the amount in words does not fit the blank,
+// returns what is needed to write that part of the sentence again as flowing text (null when it fits).
+function rupeesSentence(page, top, words) {
+  const line = page.w.filter((w) => Math.abs(w[2] - top) < 4).sort((a, c) => a[1] - c[1]);
+  const start = line.findIndex((w) => w[0].startsWith('(Rupees'));
+  const blank2 = blanks(page, top)[1];
+  if (start < 0 || !blank2 || fits(words, blank2.w - 2, line[start][3])) return null;
+  const nextY = Math.min(...page.w.filter((w) => w[2] > top + 4).map((w) => w[2]));
+  const next = page.w.filter((w) => Math.abs(w[2] - nextY) < 2);
+  const fs = line[start][3];
+  const left = Math.min(...next.map((w) => w[1]));
+  const last = line[line.length - 1];
+  const tail = [...line.slice(start + 1).map((w) => w[0].replace(/^_+/, '')), ...next.map((w) => w[0])]
+    .join(' ').replace(/^only\)\s*/, '');
+  return {
+    skip: new Set([...line.slice(start), ...next]),
+    fs, left, right: last[1] + textWidth(last[0], last[3]), indent: line[start][1] - left, lh: nextY - top, tail,
+  };
+}
+
+// the underscore blanks on the printed line at "top", left to right: { x: centre, w: width }
+function blanks(page, top) {
+  return page.w
+    .filter((w) => Math.abs(w[2] - top) < 4 && /_{3,}/.test(w[0]))
+    .sort((a, c) => a[1] - c[1])
+    .map((w) => {
+      const run = w[0].match(/_+/);
+      const x0 = w[1] + textWidth(w[0].slice(0, run.index), w[3]);
+      const width = textWidth(run[0], w[3]);
+      return { x: x0 + width / 2, w: width };
+    });
 }
 
 function Annexure({ m }) {
@@ -284,6 +366,13 @@ export default function SPS101Layout({ indent }) {
   if (!F || !FORMDATA[m.form]) return null;
   const R = m.form === 'SPS-101(R)';
   const one = pageOne(m, F, FORMDATA[m.form][0], R);
+  // When the Accounts box moved to a continuation page, page 2 continues right below it (if it fits).
+  // SPS-101(R) page 2 starts with the rest of the Accounts table, so it joins the box with no gap.
+  const p2 = FORMDATA[m.form][1];
+  const top2 = Math.min(...p2.r.map((r) => r[1]), ...p2.w.map((w) => w[2]));
+  const bottom2 = Math.max(...p2.r.map((r) => r[1] + r[3]), ...p2.w.map((w) => w[2] + w[3])) + UL_GAP + UL_SPACE;
+  const dy = one.end + (F.accPage === 1 ? 0 : 24) - top2;
+  const join = one.split && bottom2 + dy <= PAGE_LIMIT;
   return (
     <>
       <div className="pg">{onPage(one.out, 0)}</div>
@@ -291,9 +380,10 @@ export default function SPS101Layout({ indent }) {
         <div className="pg">
           <i className="r" style={{ left: '88pt', top: '20pt', fontSize: '9.3pt' }}>{m.form} · File No. {m.no} (continued)</i>
           {onPage(one.out, 1)}
+          {join && onPage(pageTwo(m, F, p2, dy), 0)}
         </div>
       )}
-      <div className="pg">{onPage(pageTwo(m, F, FORMDATA[m.form][1]), 0)}</div>
+      {!join && <div className="pg">{onPage(pageTwo(m, F, p2), 0)}</div>}
       {annexNeeded(m) && <Annexure m={m} />}
     </>
   );

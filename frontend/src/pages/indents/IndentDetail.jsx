@@ -136,7 +136,6 @@ export default function IndentDetail() {
           <p className="muted small">
             {i.signs?.po?.p_top ? `Generated on ${fmt(i.signs.po.p_top.t)}. ` : ''}The final record has every section and signature.
           </p>
-          <div style={{ display: 'grid', gap: 8 }}>{docButtons()}</div>
         </div>
       );
     }
