@@ -37,7 +37,7 @@ export function initialValues(section, ctx) {
 //   ctx          { user, lists } used by dropdowns and calculators
 const WIDTH = { half: 'fw-half', third: 'fw-third', full: 'fw-full' };
 
-export default function FormRenderer({ template, sectionKey, values, onChange, errors = {}, state = 'edit', lockNote, numberStart, ctx }) {
+export default function FormRenderer({ template, sectionKey, values, onChange, errors = {}, state = 'edit', lockNote, numberStart, ctx, auto = {} }) {
   const section = template.sections.find((s) => s.key === sectionKey);
   const readOnly = state === 'locked';
 
@@ -89,11 +89,23 @@ export default function FormRenderer({ template, sectionKey, values, onChange, e
         <div className="fgrid">
           {block.fields.filter((f) => isVisible(f, values)).map((f) => {
             const Component = fieldRegistry[f.type] || fieldRegistry.text;
-            return (
+            const width = WIDTH[f.width] || 'fw-half';
+            // a value that was filled in automatically and then changed by hand gets a warning under it
+            const a = auto[f.name];
+            const v = values[f.name];
+            const changed = !readOnly && a !== undefined && a !== null && v !== '' && v !== undefined && String(v) !== String(a);
+            const field = (
               <Component
-                key={f.name} field={f} values={values} value={values[f.name]} onChange={handleChange}
-                error={errors[f.name]} readOnly={readOnly} ctx={ctx} className={WIDTH[f.width] || 'fw-half'}
+                key={f.name} field={f} values={values} value={v} onChange={handleChange}
+                error={errors[f.name]} readOnly={readOnly} ctx={ctx} className={changed ? '' : width}
               />
+            );
+            if (!changed) return field;
+            return (
+              <div key={f.name} className={width}>
+                {field}
+                <div className="autowarn"><Icon name="info" size={14} />Changed from the automatic value {f.type === 'number' ? inr(a) : a}. Check it is right.</div>
+              </div>
             );
           })}
         </div>

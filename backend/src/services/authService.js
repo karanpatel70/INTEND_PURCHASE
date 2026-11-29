@@ -1,4 +1,3 @@
-// Owner: Sujeet. hashPassword(), checkLogin(): bcrypt compare + JWT (see guide section 4.4).
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
@@ -6,7 +5,7 @@ import { prisma, toId } from '../config/prisma.js';
 import { env } from '../config/env.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { ROLES } from '../../../shared/roles.js';
-import { sendMail, mails } from './emailService.js';
+import { sendTemplate, link } from './emailService.js';
 
 // The database has a Role (indenter, acc_top ...). The frontend has a role key (ind, a_top ...). This table joins them.
 const ROLE_TO_KEY = { admin: 'admin', registrar: 'reg', hod: 'hod', indenter: 'ind', acc_top: 'a_top', acc_mid: 'a_mid', acc_low: 'a_low', pur_top: 'p_top', pur_mid: 'p_mid', pur_low: 'p_low' };
@@ -16,13 +15,12 @@ export const roleFromKey = (key) => KEY_TO_ROLE[key] || 'indenter';
 const STATUS_TO_API = { active: 'authorised', pending: 'pending', blocked: 'blocked' };
 export const statusFromApi = (s) => ({ authorised: 'active', pending: 'pending', blocked: 'blocked', declined: 'blocked' }[s]);
 
-// ---------- passwords and tokens ----------
+//passwords and tokens
 export const hashPassword = (plain) => bcrypt.hash(plain, 10);
 export const checkPassword = (plain, hash) => (hash ? bcrypt.compare(plain, hash) : false);
 export const signToken = (user) => jwt.sign({ id: Number(user.id) }, env.jwtSecret, { expiresIn: '8h' });
 export const randomPassword = () => crypto.randomBytes(4).toString('hex'); // e.g. "a3f9c1d2"
 
-// ---------- database user -> frontend user ----------
 // { id, email, name, desig, dept, tiers, status, roleLabel }   (same as src/mocks/users.js)
 export function toApiUser(row, deptName = '') {
   const key = ROLE_TO_KEY[row.role];
@@ -67,7 +65,7 @@ export async function departmentId(db, name) {
   return item.id;
 }
 
-// ---------- login ----------
+//login
 export async function checkLogin(email, password) {
   let mail = String(email || '').trim().toLowerCase();
   if (mail && !mail.includes('@')) mail += '@iitrpr.ac.in'; // "rohit.m" is enough
@@ -84,7 +82,7 @@ export async function checkLogin(email, password) {
   return { token: signToken(row), user };
 }
 
-// ---------- sign up ----------
+//SignUp 
 // The new user is saved as "pending". The Admin gets an email, then authorises them and gives a role.
 export async function registerUser(form) {
   let email = form.email.trim().toLowerCase();
@@ -102,14 +100,22 @@ export async function registerUser(form) {
     },
   });
   const admins = await prisma.user.findMany({ where: { role: 'admin', status: 'active' } });
-  for (const a of admins) sendMail(a.email, ...mails.newSignup(form.name, email, form.req));
+  for (const a of admins) await sendTemplate(a.email, 'signup_admin', { name: a.name, person: form.name, email, role: form.req || 'not given', link: link('/admin/users') });
   return { ok: true, email: email.split('@')[0] };
 }
 
-// Called by the Admin when a user becomes active. If they never chose a password, we make one and email it.
+// Called when the Admin approves a user (or creates one). Always emails "account approved";
+// if they never chose a password, one is made and sent in the same mail.
 export async function giveFirstPassword(row) {
-  if (row.passwordHash) return;
-  const temp = randomPassword();
-  await prisma.user.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(temp) } });
-  sendMail(row.email, ...mails.authorised(row.name, temp));
+  let temp = '';
+  if (!row.passwordHash) {
+    temp = randomPassword();
+    await prisma.user.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(temp) } });
+  }
+  await sendTemplate(row.email, 'account_approved', { name: row.name, email: row.email, password: temp, link: link('/login') });
+}
+
+// Called when the Admin declines a sign-up request.
+export async function tellDeclined(row) {
+  await sendTemplate(row.email, 'account_declined', { name: row.name, email: row.email });
 }

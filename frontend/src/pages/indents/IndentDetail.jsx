@@ -12,6 +12,7 @@ import PasswordDialog from '../../components/ui/PasswordDialog.jsx';
 import StatusChip, { Chip } from '../../components/ui/StatusChip.jsx';
 import Stepper from '../../components/ui/Stepper.jsx';
 import HistoryList from '../../components/ui/HistoryList.jsx';
+import AttachmentList from '../../components/ui/AttachmentList.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
 
@@ -107,6 +108,24 @@ export default function IndentDetail() {
     }
   }
 
+  // "View final record" / "View purchase order" (not for a rejected or cancelled indent)
+  function docButtons() {
+    if (isDead(i)) return null;
+    const done = i.stage === 'DONE';
+    return (
+      <>
+        <Link className={'btn' + (done ? '' : ' sec')} to={`/indents/${i.id}/preview`}>
+          <Icon name="file" size={16} />{done ? 'View final record' : 'Preview form'}
+        </Link>
+        {i.data.po && (
+          <Link className="btn sec" to={`/indents/${i.id}/preview?kind=po`}>
+            <Icon name="file" size={16} />{i.po ? 'View purchase order' : 'Preview purchase order'}
+          </Link>
+        )}
+      </>
+    );
+  }
+
   // what the box on the right shows depends on the stage and on who is looking
   function panel() {
     if (i.stage === 'DONE') {
@@ -114,7 +133,9 @@ export default function IndentDetail() {
         <div className="card pad">
           <Chip tone="solidgreen">Approved</Chip>
           <h3 className="mt8">Purchase order {i.po} created</h3>
-          <p className="muted small">The final record has every section and signature.</p>
+          <p className="muted small">
+            {i.signs?.po?.p_top ? `Generated on ${fmt(i.signs.po.p_top.t)}. ` : ''}The final record has every section and signature.
+          </p>
         </div>
       );
     }
@@ -208,8 +229,13 @@ export default function IndentDetail() {
       <div className="crumb"><Link to="/" style={{ textDecoration: 'none', color: 'inherit' }}>Dashboard</Link> / {i.no}</div>
 
       <div className="card head">
-        <div className="row wrap" style={{ gap: 8 }}><h1>{d.title}</h1><StatusChip stage={i.stage} /></div>
-        <div className="muted mt8">{i.no} · {i.formCode}{i.gem ? ' · GeM purchase' : ''}</div>
+        <div className="row between wrap" style={{ alignItems: 'flex-start', gap: 14 }}>
+          <div>
+            <div className="row wrap" style={{ gap: 8 }}><h1>{d.title}</h1><StatusChip stage={i.stage} /></div>
+            <div className="muted mt8">{i.no} · {i.formCode}{i.gem ? ' · GeM purchase' : ''}</div>
+          </div>
+          <div className="row wrap">{docButtons()}</div>
+        </div>
         <div className="meta">
           <div><span>Indenter</span><b>{owner.name}</b><div className="xs">{owner.email}</div></div>
           <div><span>Amount</span><b className="tnum">{inr(i.total)}</b></div>
@@ -247,15 +273,7 @@ export default function IndentDetail() {
           {tab === 'docs' && (
             <div className="card">
               <div className="sechead" style={{ margin: '14px 18px 0' }}>Attached by the indenter</div>
-              <ul className="docs">
-                {(d.docs || []).map((f) => (
-                  <li key={f.n}>
-                    <div className="ico"><Icon name="file" size={18} /></div>
-                    <div className="grow"><b>{f.n}</b><div className="xs muted">{f.s} · added by {i.people[f.by] ? i.people[f.by].name : 'the indenter'}</div></div>
-                  </li>
-                ))}
-                {!(d.docs || []).length && <li className="muted">No files were attached.</li>}
-              </ul>
+              <AttachmentList indentId={i.id} names={d.docs} people={i.people} />
               <div className="sechead" style={{ margin: '4px 18px 0' }}>Made by the system</div>
               <ul className="docs">
                 <li>

@@ -15,6 +15,8 @@ import OrdersList from './pages/orders/OrdersList.jsx';
 import AdminIndents from './pages/admin/AdminIndents.jsx';
 import AdminUsers from './pages/admin/AdminUsers.jsx';
 import ControlPanel from './pages/admin/ControlPanel.jsx';
+import Budgets from './pages/budgets/Budgets.jsx';
+import Emails from './pages/admin/Emails.jsx';
 
 // Only a signed-in user gets past this. Everyone else is sent to the login page.
 function RequireLogin() {
@@ -29,6 +31,8 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<RequireLogin />}>
+        {/* full screen, without the sidebar, so only the document is printed */}
+        <Route path="/indents/:id/preview" element={<FormPreview />} />
         <Route element={<AppLayout />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/my-indents" element={<MyIndents />} />
@@ -36,13 +40,14 @@ export default function App() {
           <Route path="/track" element={<TrackIndent />} />
           <Route path="/indents/new" element={<CreateIndent />} />
           <Route path="/indents/:id/edit" element={<CreateIndent />} />
-          <Route path="/indents/:id/preview" element={<FormPreview />} />
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/indents/:id/fill/:section" element={<FillSection />} />
           <Route path="/orders" element={<OrdersList />} />
           <Route path="/admin/indents" element={<AdminIndents />} />
           <Route path="/admin/users" element={<AdminUsers />} />
           <Route path="/admin/control-panel" element={<ControlPanel />} />
+          <Route path="/budgets" element={<Budgets />} />
+          <Route path="/admin/emails" element={<Emails />} />
         </Route>
       </Route>
     </Routes>

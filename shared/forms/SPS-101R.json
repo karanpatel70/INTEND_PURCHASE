@@ -1,8 +1,8 @@
 {
  "code": "SPS-101(R)",
  "version": 1,
- "name": "SPS-101(R): Scientific equipment and consumables up to Rs. 2 lakh",
- "note": "SPS-101(R) covers scientific equipment and consumables up to ₹2,00,000.",
+ "name": "SPS-101(R): Scientific equipment and consumables up to {all}",
+ "note": "SPS-101(R) covers scientific equipment and consumables up to {all:inr}.",
  "workflowCode": "standard",
  "limit": {
   "amountField": "total",
@@ -62,16 +62,6 @@
      "group": "Item details",
      "required": true,
      "placeholder": "e.g. 24-port network switch"
-    },
-    {
-     "name": "approx",
-     "label": "Approx. cost",
-     "type": "display",
-     "width": "half",
-     "group": "Item details",
-     "calc": "approxCost",
-     "hint": "Adds up from the quotation table below.",
-     "hideInView": false
     },
     {
      "name": "cat",
@@ -338,9 +328,11 @@
     {
      "name": "head",
      "label": "Budget head",
-     "type": "text",
+     "type": "select",
      "width": "half",
-     "required": true
+     "required": true,
+     "optionsFrom": "budgetHead",
+     "placeholder": "Select a budget head"
     },
     {
      "name": "sanctioned",

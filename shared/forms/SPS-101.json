@@ -1,8 +1,8 @@
 {
  "code": "SPS-101",
  "version": 1,
- "name": "SPS-101: Indent for purchases up to Rs. 1.0 lac (non-GeM) / Rs. 50,000 (GeM)",
- "note": "SPS-101 covers purchases up to ₹1,00,000 (non-GeM) or ₹50,000 (GeM).",
+ "name": "SPS-101: Indent for purchases up to {non-GeM} (non-GeM) / {GeM} (GeM)",
+ "note": "SPS-101 covers purchases up to {non-GeM:inr} (non-GeM) or {GeM:inr} (GeM).",
  "workflowCode": "standard",
  "limit": {
   "amountField": "total",
@@ -67,16 +67,6 @@
      "group": "Item details",
      "required": true,
      "placeholder": "e.g. 24-port network switch"
-    },
-    {
-     "name": "approx",
-     "label": "Approx. cost",
-     "type": "display",
-     "width": "half",
-     "group": "Item details",
-     "calc": "approxCost",
-     "hint": "Adds up from the quotation table below.",
-     "hideInView": false
     },
     {
      "name": "cat",
@@ -330,9 +320,11 @@
     {
      "name": "head",
      "label": "Budget head",
-     "type": "text",
+     "type": "select",
      "width": "half",
-     "required": true
+     "required": true,
+     "optionsFrom": "budgetHead",
+     "placeholder": "Select a budget head"
     },
     {
      "name": "sanctioned",

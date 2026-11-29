@@ -55,3 +55,11 @@ export async function downloadAttachment(att) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+
+export async function viewAttachment(att) {
+  const res = await fetch(`${BASE}/attachments/${att.id}/download`, { headers: authHeader() });
+  if (!res.ok) throw new Error('Could not open the file');
+  const url = URL.createObjectURL(await res.blob());
+  window.open(url, '_blank');
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}

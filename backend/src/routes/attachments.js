@@ -8,7 +8,6 @@ import { wrap, HttpError } from '../middleware/errorHandler.js';
 import { requireLogin } from '../middleware/auth.js';
 import { getIndentFor } from '../services/indentView.js';
 
-// Owner: Rahul. Files attached to an indent (quotation, specification ...). Saved on disk in backend/uploads/.
 //   POST /api/attachments                 multipart form: fields indentId + file   (max 10 MB)
 //   GET  /api/attachments?indentId=5      the files of one indent
 //   GET  /api/attachments/:id/download    downloads one file
