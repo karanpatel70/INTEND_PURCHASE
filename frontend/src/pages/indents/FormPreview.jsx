@@ -3,7 +3,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getIndent } from '../../api/indents.js';
 import { useFormTemplate } from '../../hooks/useFormTemplate.js';
 import { printRegistry } from '../../components/print/printRegistry.js';
-import GenericPrint, { PODocument } from '../../components/print/GenericPrint.jsx';
+import GenericPrint from '../../components/print/GenericPrint.jsx';
+import POLetter from '../../components/print/layouts/POLetter.jsx';
 import Button from '../../components/ui/Button.jsx';
 
 // Full-screen preview of the form (or the purchase order with ?kind=po). Print or save as PDF.
@@ -24,17 +25,18 @@ export default function FormPreview() {
     }).catch(() => navigate('/', { replace: true }));
   }, [id]);
 
-  // the page size for printing: A4 for the purchase order, Letter for the form
+  // the page size for printing: A4 for the purchase order, Letter for the form.
+  // No page margin: the pages already have the margins of the official paper, so they print 1:1.
   useEffect(() => {
     const style = document.createElement('style');
-    style.textContent = `@page{size:${isPO ? 'A4' : 'letter'};margin:12mm}`;
+    style.textContent = `@page{size:${isPO ? 'A4' : 'letter'};margin:0}`;
     document.head.appendChild(style);
     return () => style.remove();
   }, [isPO]);
 
   if (!indent || !template) return null;
   const Layout = printRegistry[template.printLayout]; // a special layout, if one exists. Otherwise GenericPrint.
-  const zoom = Math.min(1, (window.innerWidth - 28) / 820).toFixed(3);
+  const zoom = Math.min(1, (window.innerWidth - 28) / (isPO ? 794 : 816)).toFixed(3);
 
   return (
     <div className="ov doc">
@@ -49,7 +51,7 @@ export default function FormPreview() {
         </div>
       </div>
       <div className="docwrap" style={{ zoom }}>
-        {isPO ? <PODocument indent={indent} /> : Layout ? <Layout indent={indent} /> : <GenericPrint template={template} indent={indent} />}
+        {isPO ? <POLetter indent={indent} /> : Layout ? <Layout indent={indent} /> : <GenericPrint template={template} indent={indent} />}
       </div>
     </div>
   );

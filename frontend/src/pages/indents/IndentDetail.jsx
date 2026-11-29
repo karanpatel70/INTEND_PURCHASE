@@ -108,6 +108,24 @@ export default function IndentDetail() {
     }
   }
 
+  // "View final record" / "View purchase order" (not for a rejected or cancelled indent)
+  function docButtons() {
+    if (isDead(i)) return null;
+    const done = i.stage === 'DONE';
+    return (
+      <>
+        <Link className={'btn' + (done ? '' : ' sec')} to={`/indents/${i.id}/preview`}>
+          <Icon name="file" size={16} />{done ? 'View final record' : 'Preview form'}
+        </Link>
+        {i.data.po && (
+          <Link className="btn sec" to={`/indents/${i.id}/preview?kind=po`}>
+            <Icon name="file" size={16} />{i.po ? 'View purchase order' : 'Preview purchase order'}
+          </Link>
+        )}
+      </>
+    );
+  }
+
   // what the box on the right shows depends on the stage and on who is looking
   function panel() {
     if (i.stage === 'DONE') {
@@ -115,7 +133,10 @@ export default function IndentDetail() {
         <div className="card pad">
           <Chip tone="solidgreen">Approved</Chip>
           <h3 className="mt8">Purchase order {i.po} created</h3>
-          <p className="muted small">The final record has every section and signature.</p>
+          <p className="muted small">
+            {i.signs?.po?.p_top ? `Generated on ${fmt(i.signs.po.p_top.t)}. ` : ''}The final record has every section and signature.
+          </p>
+          <div style={{ display: 'grid', gap: 8 }}>{docButtons()}</div>
         </div>
       );
     }
@@ -209,8 +230,13 @@ export default function IndentDetail() {
       <div className="crumb"><Link to="/" style={{ textDecoration: 'none', color: 'inherit' }}>Dashboard</Link> / {i.no}</div>
 
       <div className="card head">
-        <div className="row wrap" style={{ gap: 8 }}><h1>{d.title}</h1><StatusChip stage={i.stage} /></div>
-        <div className="muted mt8">{i.no} · {i.formCode}{i.gem ? ' · GeM purchase' : ''}</div>
+        <div className="row between wrap" style={{ alignItems: 'flex-start', gap: 14 }}>
+          <div>
+            <div className="row wrap" style={{ gap: 8 }}><h1>{d.title}</h1><StatusChip stage={i.stage} /></div>
+            <div className="muted mt8">{i.no} · {i.formCode}{i.gem ? ' · GeM purchase' : ''}</div>
+          </div>
+          <div className="row wrap">{docButtons()}</div>
+        </div>
         <div className="meta">
           <div><span>Indenter</span><b>{owner.name}</b><div className="xs">{owner.email}</div></div>
           <div><span>Amount</span><b className="tnum">{inr(i.total)}</b></div>

@@ -9,11 +9,19 @@ import { validateSection, withTotals } from '@shared/rules.js';
 import FormRenderer, { SectionView, initialValues } from '../../components/forms/FormRenderer.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
+import { PO_STD_TERMS, poDefaultCc } from '../../components/print/printModel.js';
 
 // Answers copied from the indenter section, so the approver does not type them again.
-function prefillFor(key, d) {
+// The PO also starts with the standard terms and the usual CC list (they can be edited).
+function prefillFor(key, indent) {
+  const d = indent.data.indenter;
   if (key === 'accounts') return { head: d.budgetHead, sanctioned: d.sanctioned };
-  if (key === 'po') return { subject: d.title, vendor: d.vendor, qno: d.qno, qdate: d.qdate, items: d.items, gstPct: d.tax, deliverTo: d.caddr };
+  if (key === 'po') {
+    return {
+      subject: d.title, vendor: d.vendor, qno: d.qno, qdate: d.qdate, items: d.items, gstPct: d.tax, deliverTo: d.caddr,
+      std: PO_STD_TERMS.join('\n'), cc: poDefaultCc(indent.people[indent.by]).join('\n'),
+    };
+  }
   return {};
 }
 
@@ -42,7 +50,7 @@ export default function FillSection() {
   // the starting answers: what is already saved, or the defaults of the section
   useEffect(() => {
     if (!indent || !section || values) return;
-    setValues({ ...initialValues(section, ctx), ...prefillFor(key, indent.data.indenter), ...(indent.data[key] || {}) });
+    setValues({ ...initialValues(section, ctx), ...prefillFor(key, indent), ...(indent.data[key] || {}) });
   }, [indent, section]);
 
   if (indent === false) return <div className="empty"><b>Indent not found</b>It may have been deleted.</div>;

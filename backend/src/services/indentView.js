@@ -5,7 +5,7 @@ export const SECTIONS = ['indenter', 'accounts', 'purchase', 'po'];
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 
-export const person = (u) => ({ id: u.id, name: u.name, desig: u.desig, email: u.email, tiers: u.tiers });
+export const person = (u) => ({ id: u.id, name: u.name, desig: u.desig, dept: u.dept, email: u.email, tiers: u.tiers });
 
 // the "order" part of an indent: { status, ext, cancel, deliveredOn }
 export function orderView(po) {

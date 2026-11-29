@@ -29,6 +29,8 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<RequireLogin />}>
+        {/* full screen, without the sidebar, so only the document is printed */}
+        <Route path="/indents/:id/preview" element={<FormPreview />} />
         <Route element={<AppLayout />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/my-indents" element={<MyIndents />} />
@@ -36,7 +38,6 @@ export default function App() {
           <Route path="/track" element={<TrackIndent />} />
           <Route path="/indents/new" element={<CreateIndent />} />
           <Route path="/indents/:id/edit" element={<CreateIndent />} />
-          <Route path="/indents/:id/preview" element={<FormPreview />} />
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/indents/:id/fill/:section" element={<FillSection />} />
           <Route path="/orders" element={<OrdersList />} />

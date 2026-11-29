@@ -296,6 +296,8 @@ tbody tr.mine td:first-child{box-shadow:inset 4px 0 0 var(--gold)}
 .pg i.hi{text-align:center;white-space:nowrap;font-family:Mangal,'Nirmala UI','Noto Sans Devanagari','Lohit Devanagari',serif}
 .pg u{position:absolute;background:#000;text-decoration:none}
 .pg u.strike{height:.9pt}
+.pg svg.rules{position:absolute;left:0;top:0;width:612pt;height:792pt;fill:#000;pointer-events:none}
+.pg,.po{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pg .fv{position:absolute;white-space:nowrap;overflow:hidden;line-height:1.107;font-weight:400}
 .pg .fv.b{font-weight:700}.pg .fv.it{font-style:italic}.pg .fv.sg{color:#0b3a8a}
 .pg .ax{position:absolute;left:88pt;right:61pt;top:56pt;font-size:10pt;line-height:1.35}
