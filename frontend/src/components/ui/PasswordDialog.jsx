@@ -24,7 +24,7 @@ export default function PasswordDialog({ title, lines = [], heading, groups, nee
     const e = {};
     if (groups && !target) e.target = 'Pick one person to continue.';
     if (needRem && !remarks.trim()) e.rem = remErr || 'Add a remark.';
-    if (!password) e.pw = 'Enter your password to confirm.';
+    if (!password) e.pw = 'Enter your 6-character approval password to confirm.';
     setErrors(e);
     if (Object.keys(e).length) return;
     try {
@@ -65,7 +65,7 @@ export default function PasswordDialog({ title, lines = [], heading, groups, nee
         <textarea id="remarks" className="txt" placeholder={remPh || 'Add a note for the next person.'} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
       </Field>
 
-      <Field label="Confirm with your password" error={errors.pw} htmlFor="cpw">
+      <Field label="Confirm with your approval password" error={errors.pw} htmlFor="cpw">
         <div className="pwd">
           {/* the browser puts a saved login name into the field just before a password box. Without this
               hidden one it picks the page's search box and fills it with the user name. */}

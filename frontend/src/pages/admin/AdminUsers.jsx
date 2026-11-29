@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { listUsers, saveUser } from '../../api/admin.js';
+import { listUsers, saveUser, resetUserPassword } from '../../api/admin.js';
 import { useLists } from '../../hooks/useLists.js';
 import { ROLES, ROLE_ORDER, roleLabel, roleOf, nameDesig, initials, deptForRole, roleForDept } from '../../utils/roles.js';
 import Modal from '../../components/ui/Modal.jsx';
@@ -84,7 +84,7 @@ export default function AdminUsers() {
 
         <div className="card dtl">
           {!selected ? <div className="empty"><b>Pick a user</b>Their profile and the actions show here.</div> : (
-            <Profile key={selected.id} user={selected} lists={lists} change={change} />
+            <Profile key={selected.id} user={selected} lists={lists} change={change} toast={toast} />
           )}
         </div>
       </div>
@@ -93,7 +93,7 @@ export default function AdminUsers() {
   );
 }
 
-function Profile({ user, lists, change }) {
+function Profile({ user, lists, change, toast }) {
   // a waiting user shows the role they asked for when signing up
   const startRole = user.status === 'authorised' ? roleOf(user) : user.role || 'none';
   const [role, setRoleOnly] = useState(startRole);
@@ -139,6 +139,40 @@ function Profile({ user, lists, change }) {
         </Field>
       </div>
       <Button disabled={!changed} onClick={() => change(user.id, { role, dept, desig: desig.trim() }, 'Changes saved')}>Save changes</Button>
+      {user.status === 'authorised' && <PasswordReset user={user} toast={toast} />}
+    </>
+  );
+}
+
+// New approval password for a user: emailed to them, or (backup, when email does not work) typed by the Admin.
+function PasswordReset({ user, toast }) {
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState('');
+  const ok = /^[A-Za-z0-9]{6}$/.test(typed);
+
+  async function run(password) {
+    setError('');
+    try {
+      await resetUserPassword(user.id, password);
+      setTyped('');
+      toast(password ? `Password set for ${user.name}. Tell them the new password yourself.` : `A new password was emailed to ${user.name}`);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  return (
+    <>
+      <div className="sechead">Approval password</div>
+      <p className="muted small" style={{ marginTop: 0 }}>Makes a new 6-character password and emails it to {user.email}. The old one stops working.</p>
+      <Button variant="sec" icon="reset" onClick={() => run()}>Reset password</Button>
+      <div className="fgrid" style={{ marginTop: 14 }}>
+        <Field label="Backup: set a password by hand" htmlFor="setpw" className="fw-half" hint="Only if the email does not arrive. Exactly 6 letters or digits; give it to the user yourself.">
+          <input id="setpw" className="inp" maxLength={6} autoComplete="off" placeholder="e.g. K7m3Qx" value={typed} onChange={(e) => setTyped(e.target.value.replace(/[^A-Za-z0-9]/g, ''))} />
+        </Field>
+      </div>
+      <Button disabled={!ok} onClick={() => run(typed)}>Set this password</Button>
+      {error && <div className="alert bad mb16" role="alert" style={{ marginTop: 12 }}><Icon name="info" size={18} /><span>{error}</span></div>}
     </>
   );
 }

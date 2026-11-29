@@ -21,3 +21,5 @@ export const previewMail = (body) => api('/admin/mails/preview', { method: 'POST
 // dropdown lists
 export const addListItem = (list, value) => api('/admin/lists', { method: 'POST', body: { list, value } });
 export const removeListItem = (list, value) => api(`/admin/lists/${encodeURIComponent(list)}/${encodeURIComponent(value)}`, { method: 'DELETE' });
+// new approval password: emailed (no password given) or set by hand (6 letters/digits, the backup)
+export const resetUserPassword = (id, password) => api(`/admin/users/${id}/password`, { method: 'PUT', body: password ? { password } : {} });

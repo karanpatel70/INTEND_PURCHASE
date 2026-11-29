@@ -6,7 +6,7 @@ import { wrap, HttpError } from '../middleware/errorHandler.js';
 import { validate } from '../middleware/validate.js';
 import { requireLogin } from '../middleware/auth.js';
 import { requireRole } from '../middleware/roles.js';
-import { listApiUsers, roleFromKey, statusFromApi, departmentId, giveFirstPassword, tellDeclined } from '../services/authService.js';
+import { listApiUsers, roleFromKey, statusFromApi, departmentId, giveFirstPassword, tellDeclined, newPassword } from '../services/authService.js';
 import { listCurrentLimits, addLimit } from '../services/limitService.js';
 import { logAction } from '../services/workflowEngine.js';
 import { getSetting, saveReminderSettings } from '../services/settingsService.js';
@@ -71,6 +71,15 @@ router.post('/limits', ...admin, validate(limitSchema), wrap(async (req, res) =>
   await addLimit(req.body, req.user.id);
   await logAction(req.user.id, 'limit_added', req.body.formCode + ' / ' + req.body.rule, null, req.body);
   res.json({ ok: true });
+}));
+
+// a new approval password for a user: emailed, or (backup when email fails) typed by the Admin
+router.put('/users/:id/password', ...admin, wrap(async (req, res) => {
+  const row = await prisma.user.findUnique({ where: { id: toId(req.params.id) } });
+  if (!row) throw new HttpError(404, 'User not found');
+  const out = await newPassword(row, req.body && req.body.password);
+  await logAction(req.user.id, 'password_reset', row.email, null, { byHand: !!out.set });
+  res.json(out);
 }));
 
 // the emails the system sends

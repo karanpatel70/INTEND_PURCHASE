@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { wrap } from '../middleware/errorHandler.js';
 import { validate } from '../middleware/validate.js';
 import { requireLogin } from '../middleware/auth.js';
-import { checkLogin, registerUser } from '../services/authService.js';
+import { checkLogin, registerUser, googleLogin, newPassword } from '../services/authService.js';
+import { prisma, toId } from '../config/prisma.js';
+import { env } from '../config/env.js';
 
 
 //   POST /api/auth/login     { userId, password } -> { token, user }
@@ -17,7 +19,8 @@ const loginSchema = z.object({
 });
 const registerSchema = z.object({
   name: z.string().min(2, 'Enter your name.'),
-  email: z.string().min(2, 'Enter your college email.'),
+  email: z.string().optional(),
+  signup: z.string().optional(), // ticket from Google sign-in
   dept: z.string().min(1, 'Choose your department.'),
   desig: z.string().optional(),
   req: z.string().optional(),
@@ -31,6 +34,20 @@ router.post('/login', validate(loginSchema), wrap(async (req, res) => {
 }));
 
 router.get('/me', requireLogin, (req, res) => res.json(req.user));
+
+//   GET  /api/auth/config           { googleClientId } (empty = Google sign-in is off)
+//   POST /api/auth/google           { credential } -> { token, user } or { needsRegister, signup, email, name }
+//   POST /api/auth/password/reset   a new approval password is emailed to the signed-in user
+router.get('/config', (req, res) => res.json({ googleClientId: env.googleClientId, domain: env.allowedDomain }));
+
+router.post('/google', wrap(async (req, res) => {
+  res.json(await googleLogin(req.body && req.body.credential));
+}));
+
+router.post('/password/reset', requireLogin, wrap(async (req, res) => {
+  const row = await prisma.user.findUnique({ where: { id: toId(req.user.id) } });
+  res.json(await newPassword(row));
+}));
 
 router.post('/register', validate(registerSchema), wrap(async (req, res) => {
   res.json(await registerUser(req.body));

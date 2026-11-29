@@ -17,6 +17,7 @@ import AdminUsers from './pages/admin/AdminUsers.jsx';
 import ControlPanel from './pages/admin/ControlPanel.jsx';
 import Budgets from './pages/budgets/Budgets.jsx';
 import Emails from './pages/admin/Emails.jsx';
+import Profile from './pages/auth/Profile.jsx';
 
 // Only a signed-in user gets past this. Everyone else is sent to the login page.
 function RequireLogin() {
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/admin/control-panel" element={<ControlPanel />} />
           <Route path="/budgets" element={<Budgets />} />
           <Route path="/admin/emails" element={<Emails />} />
+          <Route path="/profile" element={<Profile />} />
         </Route>
       </Route>
     </Routes>

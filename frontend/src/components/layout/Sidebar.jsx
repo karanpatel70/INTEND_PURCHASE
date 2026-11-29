@@ -13,6 +13,7 @@ const ADMIN_MENU = [
   ['/admin/control-panel', 'Control panel', 'shield'],
   ['/budgets', 'Budgets', 'file'],
   ['/admin/emails', 'Emails', 'send'],
+  ['/profile', 'My profile', 'lock'],
 ];
 
 function menuFor(user) {
@@ -25,6 +26,7 @@ function menuFor(user) {
     ['/track', 'Track indent', 'route'],
     ...(canSeeOrders(user) ? [['/orders', 'Purchase orders', 'list']] : []),
     ...(isAccounts(user) ? [['/budgets', 'Budgets', 'file']] : []),
+    ['/profile', 'My profile', 'lock'],
   ];
 }
 

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { getMe, login as apiLogin } from '../api/auth.js';
+import { getMe, login as apiLogin, googleLogin } from '../api/auth.js';
 
 //Holds the logged-in user for the whole app. The token is kept in localStorage.
 const AuthContext = createContext(null);
@@ -24,12 +24,21 @@ export function AuthProvider({ children }) {
     return user;
   }
 
+  // Google sign-in: a known user is signed in; a new one gets { needsRegister, signup, email, name } back
+  async function loginWithGoogle(credential) {
+    const res = await googleLogin(credential);
+    if (res.needsRegister) return res;
+    localStorage.setItem('token', res.token);
+    setUser(res.user);
+    return res;
+  }
+
   function logout() {
     localStorage.removeItem('token');
     setUser(null);
   }
 
-    return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;
+    return <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, logout }}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
