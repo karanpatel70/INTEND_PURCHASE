@@ -263,7 +263,7 @@ export async function performAction(id, actor, action, payload = {}) {
     // ---- save the new state ----
     const data = {};
     for (const s of SECTIONS) data[s] = patch.clear.includes(s) ? null : patch.sections[s] || indent.data[s];
-    data._meta = { trail: patch.trail, signs: patch.signs, rejIdx: patch.rejIdx, cancelIdx: patch.cancelIdx, cancel: patch.cancel };
+    data._meta = { trail: patch.trail, signs: patch.signs, rejIdx: patch.rejIdx, cancelIdx: patch.cancelIdx, cancel: patch.cancel, limits: indent.limits };
     const saved = await tx.indent.updateMany({
       where: { id: Number(id), version: indent.version },
       data: { stage: patch.stage, holderId: patch.holder ? Number(patch.holder) : null, data, version: { increment: 1 } },

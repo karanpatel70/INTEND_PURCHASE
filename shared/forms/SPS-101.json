@@ -1,8 +1,8 @@
 {
  "code": "SPS-101",
  "version": 1,
- "name": "SPS-101: Indent for purchases up to Rs. 1.0 lac (non-GeM) / Rs. 50,000 (GeM)",
- "note": "SPS-101 covers purchases up to ₹1,00,000 (non-GeM) or ₹50,000 (GeM).",
+ "name": "SPS-101: Indent for purchases up to {non-GeM} (non-GeM) / {GeM} (GeM)",
+ "note": "SPS-101 covers purchases up to {non-GeM:inr} (non-GeM) or {GeM:inr} (GeM).",
  "workflowCode": "standard",
  "limit": {
   "amountField": "total",

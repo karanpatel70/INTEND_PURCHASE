@@ -1,8 +1,8 @@
 {
  "code": "SPS-101(R)",
  "version": 1,
- "name": "SPS-101(R): Scientific equipment and consumables up to Rs. 2 lakh",
- "note": "SPS-101(R) covers scientific equipment and consumables up to ₹2,00,000.",
+ "name": "SPS-101(R): Scientific equipment and consumables up to {all}",
+ "note": "SPS-101(R) covers scientific equipment and consumables up to {all:inr}.",
  "workflowCode": "standard",
  "limit": {
   "amountField": "total",

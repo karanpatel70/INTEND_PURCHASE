@@ -29,6 +29,7 @@ export default function CreateIndent() {
   const [errors, setErrors] = useState({});
   const [indentNo, setIndentNo] = useState('');
   const [confirm, setConfirm] = useState(false);
+  const [kept, setKept] = useState(null);
   const ctx = { user, lists };
   const toast = (text) => { setMessage(text); setTimeout(() => setMessage(''), 3600); };
 
@@ -38,7 +39,12 @@ export default function CreateIndent() {
   useEffect(() => {
     if (!forms.length || values) return;
     if (id) {
-      getIndent(id).then((i) => { setFormCode(i.formCode); setValues({ ...i.data.indenter }); setIndentNo(i.no); });
+      getIndent(id).then((i) => {
+        setFormCode(i.formCode); setValues({ ...i.data.indenter }); setIndentNo(i.no);
+        // a returned indent keeps the limits it was first submitted with (older ones: the limit stored on them)
+        if (i.limits) setKept({ all: i.limits });
+        else if (i.stage === 'RETURNED') setKept({ applied: i.limitApplied });
+      });
     } else {
       setFormCode(forms[0].code);
       setValues(initialValues(forms[0].sections[0], ctx));
@@ -61,7 +67,9 @@ export default function CreateIndent() {
   }
 
   const withTotal = withTotals(section, values);
-  const limit = limitFor(template, withTotal);
+  const now = limitFor(template, withTotal);
+  const limit = kept?.all?.[now.rule] !== undefined ? { ...now, amount: kept.all[now.rule] }
+    : kept?.applied ? { ...now, amount: kept.applied } : now;
   const overLimit = withTotal.total > limit.amount;
 
  async function save(submit, confirmed = false) {

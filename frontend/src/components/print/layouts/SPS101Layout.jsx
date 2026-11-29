@@ -98,14 +98,15 @@ function titleLines(page) {
 
 // the blank form (lines, printed words, Hindi heading), moved by the page layout.
 // skip = printed words not to draw (they are written again by the layout)
-function blank(L, page, skip = new Set()) {
+function blank(L, page, skip = new Set(), swap = new Map()) {
   const out = [];
   const rects = [[], []];
   const { nudge } = titleLines(page);
-  page.r.forEach((r) => {
+  page.r.forEach((r0) => {
+    const r = swap.get(r0) || r0;
     const at = L.pos(r[1]);
     // only lines that run down (box sides) get longer when a row grows; flat lines keep their thickness
-    rects[at.p].push([r[0], at.y + (nudge.has(r) ? UL_GAP : 0), r[2], r[3] + (r[3] >= 2 ? L.ext(r[1], r[3]) : 0)]);
+    rects[at.p].push([r[0], at.y + (nudge.has(r0) ? UL_GAP : 0), r[2], r[3] + (r[3] >= 2 ? L.ext(r[1], r[3]) : 0)]);
   });
   rects.forEach((list, p) => list.length && out.push({ p, el: lineLayer(list) }));
   page.w.forEach((w) => {
@@ -181,7 +182,9 @@ function pageOne(m, F, page, R) {
   const all = [...Object.entries(rows).map(([bottom, extra]) => ({ bottom: +bottom, extra })), ...titleLines(page).rows];
   const L = makeLayout(all, { breakAt, limit: PAGE_LIMIT, lowest });
 
-  const out = blank(L, page);
+  const title = formTitle(m, page);
+  const out = blank(L, page, title?.skip, title?.swap);
+  if (title) out.push({ p: 0, el: <i className="b" style={{ left: `${title.left}pt`, top: `${title.y}pt`, fontSize: `${title.fs}pt` }}>{title.text}</i> });
   const add = (...x) => out.push(...x.flat(Infinity).filter(Boolean));
   const many = (k, o = {}) => ov(L, multi[k][0], multi[k][1], '', { w: multi[k][2], lines: lines[k], ...o });
 
@@ -240,6 +243,37 @@ function pageOne(m, F, page, R) {
 function accountsSigns(L, m, F) {
   const s = m.signs.accounts || {};
   return [stamp(L, m, s.a_low, 94, F.accSign, 'l', 112), stamp(L, m, s.a_mid, 294, F.accSign, 'c', 160), stamp(L, m, s.a_top, 545, F.accSign, 'r', 160)];
+}
+
+// The form title states the price limits ("... upto Rs. 1.0 Lac for Non-GeM / upto Rs. 50000 for GeM").
+// An indent prints the limits saved when it was first submitted. When they are the ones printed on the
+// official form (or the indent is older and has none saved), the printed title is kept as it is.
+const PRINTED = { 'SPS-101': { 'non-GeM': 100000, GeM: 50000 }, 'SPS-101(R)': { all: 200000 } };
+const lakh = (n, minDecimals) => {
+  const v = +(n / 100000).toFixed(2);
+  return minDecimals && Number.isInteger(v) ? v.toFixed(1) : String(v);
+};
+const TITLE_TEXT = {
+  'SPS-101': (l, t) => t.replace('1.0 Lac', `${lakh(l['non-GeM'], true)} Lac`).replace('Rs. 50000', `Rs. ${l.GeM}`),
+  'SPS-101(R)': (l, t) => t.replace('Rs. 2 lakh', `Rs. ${lakh(l.all)} lakh`),
+};
+function formTitle(m, page) {
+  const printed = PRINTED[m.form];
+  if (!m.limits || !printed || !TITLE_TEXT[m.form]) return null;
+  const limits = { ...printed, ...m.limits };
+  if (Object.keys(printed).every((k) => Number(limits[k]) === printed[k])) return null;
+  // the title is the bold, underlined line just above the table
+  const line = page.r.find((r) => r[3] > 0.6 && r[3] < 1.3 && r[1] > 50 && r[1] < 70);
+  if (!line) return null;
+  const words = page.w.filter((w) => w[4] === 'b' && w[2] < line[1] && w[2] > line[1] - 14).sort((a, c) => a[1] - c[1]);
+  if (!words.length) return null;
+  const fs = words[0][3];
+  const gap = (a, c) => c[1] - (a[1] + textWidth(a[0], a[3], true));
+  const old = words.map((w, k) => (k && gap(words[k - 1], w) > fs * 0.45 ? '  ' : k ? ' ' : '') + w[0]).join('');
+  const text = TITLE_TEXT[m.form](limits, old);
+  const width = textWidth(text, fs, true);
+  const left = line[0] + line[2] / 2 - width / 2;
+  return { text, fs, left, y: words[0][2], skip: new Set(words), swap: new Map([[line, [left, line[1], width, line[3]]]]) };
 }
 
 // ---------------------------------------------------------------- page 2

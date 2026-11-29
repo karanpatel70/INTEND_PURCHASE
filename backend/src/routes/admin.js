@@ -9,12 +9,15 @@ import { requireRole } from '../middleware/roles.js';
 import { listApiUsers, roleFromKey, statusFromApi, departmentId, giveFirstPassword } from '../services/authService.js';
 import { listCurrentLimits, addLimit } from '../services/limitService.js';
 import { logAction } from '../services/workflowEngine.js';
+import { getSetting, saveReminderSettings } from '../services/settingsService.js';
 
 //   GET  /api/admin/users          every user (also the ones waiting for approval)
 //   PUT  /api/admin/users/:id      { status, role, dept, desig }   authorise, block, decline, change role
 //   PUT  /api/admin/users/new      { name, email, dept, role }     the Admin creates a user directly
 //   GET  /api/admin/limits         the limit in force now, per form and rule (any signed-in user may read it)
 //   POST /api/admin/limits         { formCode, rule, amount, reason, effectiveFrom }  adds a NEW row, never edits
+//   GET  /api/admin/settings/reminders   { firstAfterDays, repeatDays, poDueDays }
+//   PUT  /api/admin/settings/reminders   same body; whole days from 1 to 60
 //   POST   /api/admin/lists        { list, value }       add a dropdown value
 //   DELETE /api/admin/lists/:list/:value                 remove one
 const router = Router();
@@ -62,6 +65,20 @@ router.post('/limits', ...admin, validate(limitSchema), wrap(async (req, res) =>
   await addLimit(req.body, req.user.id);
   await logAction(req.user.id, 'limit_added', req.body.formCode + ' / ' + req.body.rule, null, req.body);
   res.json({ ok: true });
+}));
+
+// reminder timings (days)
+router.get('/settings/reminders', ...admin, wrap(async (req, res) => res.json(await getSetting('reminders'))));
+router.put('/settings/reminders', ...admin, wrap(async (req, res) => {
+  const before = await getSetting('reminders');
+  let saved;
+  try {
+    saved = await saveReminderSettings(req.body || {});
+  } catch (e) {
+    throw new HttpError(400, e.message);
+  }
+  await logAction(req.user.id, 'reminders_changed', 'reminders', before, saved);
+  res.json(saved);
 }));
 
 router.post('/lists', ...admin, wrap(async (req, res) => {

@@ -74,6 +74,7 @@ export function printModel(indent) {
     acct: acc ? { head: acc.head || '', sanctioned: acc.sanctioned, available: acc.available, booked: acc.booked } : null,
     pur: pur ? { from: pur.pagesFrom ?? '', to: pur.pagesTo ?? '', cfa: pur.cfa } : null,
     signs: indent.signs || {},
+    limits: indent.limits || null, // limits saved when the indent was first submitted (older indents: none)
 
     po: indent.data.po,
     poNumber: indent.po,

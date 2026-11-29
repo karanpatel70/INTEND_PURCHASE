@@ -9,9 +9,9 @@ let canvas;
 const font = (fs) => `${fs}pt "Times New Roman", Times, "Liberation Serif", serif`;
 
 // width of a text in pt (canvas measures in px; 1px = 0.75pt)
-export function textWidth(text, fs = FS) {
+export function textWidth(text, fs = FS, bold = false) {
   const ctx = (canvas ||= document.createElement('canvas')).getContext('2d');
-  ctx.font = font(fs);
+  ctx.font = (bold ? 'bold ' : '') + font(fs);
   return ctx.measureText(String(text)).width * 0.75;
 }
 

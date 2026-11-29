@@ -44,3 +44,18 @@ export const fmtDateTime = (d) =>
   new Date(d).toLocaleString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
   });
+
+// 100000 -> "Rs. 1 lakh", 120000 -> "Rs. 1.2 lakh", 50000 -> "Rs. 50,000"
+export const limitText = (n) => {
+  const v = Number(n) || 0;
+  if (v < 100000) return 'Rs. ' + v.toLocaleString('en-IN');
+  return `Rs. ${+(v / 100000).toFixed(2)} lakh`;
+};
+
+// Fills the limits into a form's name or note: "{non-GeM}" -> "Rs. 1 lakh", "{GeM:inr}" -> "₹50,000".
+// limits = { "GeM": 50000, "non-GeM": 100000 } (the limits in force, or the ones saved on an indent)
+export const fillLimits = (text, limits = {}) =>
+  String(text || '').replace(/\{([^}:]+)(?::inr)?\}/g, (all, rule) => {
+    if (limits[rule] === undefined) return all;
+    return all.endsWith(':inr}') ? inr(limits[rule]) : limitText(limits[rule]);
+  });

@@ -220,3 +220,10 @@ model AuditLog {
   detail  Json?
   at      DateTime @default(now())
 }
+
+// Admin settings that are not tied to a form, e.g. the reminder timings. value is JSON.
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @default(now()) @updatedAt
+}

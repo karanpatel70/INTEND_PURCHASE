@@ -5,6 +5,7 @@ import { requireLogin } from '../middleware/auth.js';
 import { getForm, getFormRow, checkIndenter } from '../services/formService.js';
 import { listSummaries, getIndentFor } from '../services/indentView.js';
 import { performAction, addHistory } from '../services/workflowEngine.js';
+import { limitRuleFor } from '../../../shared/rules.js';
 
 //   GET  /api/indents        short rows for the lists (only the indents this user may see)
 //   GET  /api/indents/:id    one full indent, with `people` (id -> name, designation, email)
@@ -38,7 +39,7 @@ router.post('/', requireLogin, wrap(async (req, res) => {
       data: {
         number: 'NEW-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), formTemplateId: templateRow.id, workflowId: workflow.id, createdById: Number(req.user.id),
         holderId: Number(req.user.id), stage: 'DRAFT', total: checked.total, limitApplied: checked.limitApplied,
-        data: { indenter: checked.values, accounts: null, purchase: null, po: null, _meta: {} },
+        data: { indenter: checked.values, accounts: null, purchase: null, po: null, _meta: submit ? { limits: checked.limits } : {} },
       },
     });
     const number = `IND-${new Date().getFullYear()}-${String(made.id).padStart(4, '0')}`;
@@ -57,11 +58,19 @@ router.put('/:id', requireLogin, wrap(async (req, res) => {
   if (indent.forbidden || indent.by !== req.user.id) throw new HttpError(403, 'Only the owner can edit this indent.');
   if (!['DRAFT', 'RETURNED'].includes(indent.stage)) throw new HttpError(400, 'This indent can no longer be edited.');
   const template = await getForm(formCode || indent.formCode);
-  const checked = await checkIndenter(template, data.indenter, !!submit);
+  // an indent that was submitted before (e.g. returned for correction) keeps the limits it was submitted with
+  // (older indents have no saved copy: they keep the limit stored on them when they were created)
+  let kept = indent.limits;
+  if (!kept && indent.stage === 'RETURNED') {
+    const rule = limitRuleFor(template, indent.data.indenter || {});
+    kept = { ...template.limits, ...(rule ? { [rule]: indent.limitApplied } : {}) };
+  }
+  const checked = await checkIndenter(template, data.indenter, !!submit, kept);
+  const limits = kept || (submit ? checked.limits : undefined);
   const sections = { ...indent.data, indenter: checked.values };
   const saved = await prisma.indent.updateMany({
     where: { id: Number(indent.id), version: indent.version },
-    data: { total: checked.total, limitApplied: checked.limitApplied, data: { ...sections, _meta: { trail: indent.trail, signs: indent.signs, rejIdx: indent.rejIdx, cancelIdx: indent.cancelIdx, cancel: indent.cancel } }, version: { increment: 1 } },
+    data: { total: checked.total, limitApplied: checked.limitApplied, data: { ...sections, _meta: { trail: indent.trail, signs: indent.signs, rejIdx: indent.rejIdx, cancelIdx: indent.cancelIdx, cancel: indent.cancel, limits } }, version: { increment: 1 } },
   });
   if (saved.count === 0) throw new HttpError(409, 'Someone else just changed this indent. Reload the page and try again.');
   if (submit) await performAction(indent.id, req.user, 'submit');

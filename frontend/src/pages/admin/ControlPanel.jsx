@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLists } from '../../hooks/useLists.js';
 import { getLimits } from '../../api/forms.js';
 import { listIndents } from '../../api/indents.js';
-import { listUsers, addLimit, addListItem, removeListItem } from '../../api/admin.js';
+import { listUsers, addLimit, addListItem, removeListItem, getReminderSettings, saveReminderSettings } from '../../api/admin.js';
 import { isOpen, stages } from '@shared/workflow.js';
 import { inr, dstr, todayStr } from '../../utils/format.js';
 import Button from '../../components/ui/Button.jsx';
@@ -30,6 +30,7 @@ export default function ControlPanel() {
       </div>
       <Overview />
       <LimitsCard toast={toast} />
+      <RemindersCard toast={toast} />
       <div className="lgrid" style={{ marginTop: 16 }}>
         {LIST_CARDS.map((c) => <ListCard key={c.id} card={c} toast={toast} />)}
       </div>
@@ -134,7 +135,7 @@ function LimitsCard({ toast }) {
   return (
     <div className="card" style={{ padding: 18, marginTop: 16 }}>
       <h3 style={{ margin: 0 }}>Form limits</h3>
-      <div className="muted small mb16">Indents above the limit are blocked when the indenter submits. Old limits are kept as history.</div>
+      <div className="muted small mb16">Indents above the limit are blocked when the indenter submits. A new limit applies to indents submitted from now on; indents already submitted keep the limit they started with. Old limits are kept as history.</div>
       <div className="tablewrap">
         <table>
           <thead><tr><th>Form</th><th>Rule</th><th style={{ textAlign: 'right' }}>Limit now</th><th>Since</th></tr></thead>
@@ -166,6 +167,51 @@ function LimitsCard({ toast }) {
         </div>
       </div>
       <Button disabled={!(Number(draft.amount) > 0)} onClick={save}>Save new limit</Button>
+    </div>
+  );
+}
+
+// Reminder emails: when they start and how often they repeat. Read by the daily reminder job (9:00).
+const REMINDER_FIELDS = [
+  ['firstAfterDays', 'First reminder after (days)', 'An indent waiting this long with someone: that person gets an email.'],
+  ['repeatDays', 'Repeat every (days)', 'The same reminder is not sent again sooner than this.'],
+  ['poDueDays', 'PO due soon (days)', 'A purchase order due within this many days: the indenter gets an email.'],
+];
+function RemindersCard({ toast }) {
+  const [saved, setSaved] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => { getReminderSettings().then((r) => { setSaved(r); setDraft(r); }).catch(() => {}); }, []);
+  if (!draft) return null;
+
+  const valid = REMINDER_FIELDS.every(([k]) => Number.isInteger(Number(draft[k])) && draft[k] >= 1 && draft[k] <= 60);
+  const changed = REMINDER_FIELDS.some(([k]) => Number(draft[k]) !== saved[k]);
+  async function save() {
+    setError('');
+    try {
+      const r = await saveReminderSettings(Object.fromEntries(REMINDER_FIELDS.map(([k]) => [k, Number(draft[k])])));
+      setSaved(r); setDraft(r);
+      toast('Reminder settings saved');
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  return (
+    <div className="card" style={{ padding: 18, marginTop: 16 }}>
+      <h3 style={{ margin: 0 }}>Reminder emails</h3>
+      <div className="muted small mb16">The reminder job runs every day at 9:00. Whole days from 1 to 60.</div>
+      <div className="fgrid">
+        {REMINDER_FIELDS.map(([k, label, hint]) => (
+          <div className="fw-third" key={k}>
+            <label className="lbl" htmlFor={'rm-' + k}>{label}</label>
+            <input id={'rm-' + k} className="inp" type="number" min="1" max="60" value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value === '' ? '' : Number(e.target.value) })} />
+            <div className="xs muted" style={{ marginTop: 4 }}>{hint}</div>
+          </div>
+        ))}
+      </div>
+      {error && <div className="alert bad mb16"><Icon name="info" size={18} /><span>{error}</span></div>}
+      <Button disabled={!valid || !changed} onClick={save}>Save reminder settings</Button>
     </div>
   );
 }

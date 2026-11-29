@@ -28,6 +28,7 @@ export function toApiIndent(row, history, po, codes) {
     stage: row.stage,
     holder: row.holderId ? String(row.holderId) : null,
     total: Number(row.total),
+    limitApplied: Number(row.limitApplied),
     gem: !!data.indenter && data.indenter.gem === 'Yes',
     trail: meta.trail || [],
     signs: meta.signs || {},
@@ -36,6 +37,7 @@ export function toApiIndent(row, history, po, codes) {
     rejIdx: meta.rejIdx,
     cancelIdx: meta.cancelIdx,
     cancel: meta.cancel,
+    limits: meta.limits, // the form limits in force when the indent was first submitted (older indents: none)
     version: row.version,
     updatedAt: iso(row.updatedAt),
     history: history.map((h) => ({ pid: String(h.actorId), type: h.kind || 'y', text: h.text || h.action, remark: h.remark || '', t: iso(h.at) })),
