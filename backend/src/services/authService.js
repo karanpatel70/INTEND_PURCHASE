@@ -1,4 +1,3 @@
-// Owner: Sujeet. hashPassword(), checkLogin(): bcrypt compare + JWT (see guide section 4.4).
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
@@ -16,13 +15,12 @@ export const roleFromKey = (key) => KEY_TO_ROLE[key] || 'indenter';
 const STATUS_TO_API = { active: 'authorised', pending: 'pending', blocked: 'blocked' };
 export const statusFromApi = (s) => ({ authorised: 'active', pending: 'pending', blocked: 'blocked', declined: 'blocked' }[s]);
 
-// ---------- passwords and tokens ----------
+//passwords and tokens
 export const hashPassword = (plain) => bcrypt.hash(plain, 10);
 export const checkPassword = (plain, hash) => (hash ? bcrypt.compare(plain, hash) : false);
 export const signToken = (user) => jwt.sign({ id: Number(user.id) }, env.jwtSecret, { expiresIn: '8h' });
 export const randomPassword = () => crypto.randomBytes(4).toString('hex'); // e.g. "a3f9c1d2"
 
-// ---------- database user -> frontend user ----------
 // { id, email, name, desig, dept, tiers, status, roleLabel }   (same as src/mocks/users.js)
 export function toApiUser(row, deptName = '') {
   const key = ROLE_TO_KEY[row.role];
@@ -67,7 +65,7 @@ export async function departmentId(db, name) {
   return item.id;
 }
 
-// ---------- login ----------
+//login
 export async function checkLogin(email, password) {
   let mail = String(email || '').trim().toLowerCase();
   if (mail && !mail.includes('@')) mail += '@iitrpr.ac.in'; // "rohit.m" is enough
@@ -84,7 +82,7 @@ export async function checkLogin(email, password) {
   return { token: signToken(row), user };
 }
 
-// ---------- sign up ----------
+//SignUp 
 // The new user is saved as "pending". The Admin gets an email, then authorises them and gives a role.
 export async function registerUser(form) {
   let email = form.email.trim().toLowerCase();

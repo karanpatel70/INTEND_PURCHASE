@@ -7,7 +7,7 @@ import { isIndenterOnly, isAccounts, isPurchase } from '../../utils/roles.js';
 import StatusChip from '../../components/ui/StatusChip.jsx';
 import Icon from '../../components/ui/Icon.jsx';
 
-// Owner: Manvendra. Search an indent and see how far it has got. Each row has a small six-step bar
+//Search an indent and see how far it has got. Each row has a small six-step bar
 // (green = done, gold = the step it is on now). An indenter sees only their own indents.
 export default function TrackIndent() {
   const { user } = useAuth();

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { getMe, login as apiLogin } from '../api/auth.js';
 
-// Owner: Manvendra. Holds the logged-in user for the whole app. The token is kept in localStorage.
+//Holds the logged-in user for the whole app. The token is kept in localStorage.
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
