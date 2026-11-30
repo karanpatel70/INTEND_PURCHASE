@@ -293,8 +293,13 @@ export async function performAction(id, actor, action, payload = {}) {
     }
     const type = patch.stage === 'DONE' ? 'indent_completed' : action === 'reject' ? 'indent_rejected' : action === 'cancel' ? 'indent_cancelled'
       : action === 'revise' ? 'indent_returned' : 'indent_waiting';
+    // the indenter hears about every move of their indent (not their own submit, and not twice)
+    const progress = type === 'indent_waiting' && action !== 'submit' && patch.holder && patch.holder !== indent.by
+      && String(patch.holder) !== String(indent.holder) // it really moved to someone (a "fill" save does not)
+      && !(patch.notify || []).map(String).includes(String(indent.by));
     return {
       notify: patch.notify, type, id: indent.id,
+      progress: progress ? { to: indent.by, holder: patch.holder } : null,
       vars: { indentNo: indent.no, title: (indent.data.indenter || {}).title || '', by: actor.name, remark: patch.event ? patch.event.remark : '',
         step: stages[patch.stage] ? stages[patch.stage].label : '', po: patch.po ? patch.po.number : '' },
     };
@@ -307,10 +312,20 @@ export async function performAction(id, actor, action, payload = {}) {
 // Emails go out AFTER the save, and a failed email never undoes an approval.
 //   indent_waiting (submit, approve, forward, reroute, reset), indent_returned (revise), indent_rejected,
 //   indent_cancelled (to whoever had it), indent_completed (PO generated, to the indenter)
-async function sendNotifications({ notify, type, id, vars }) {
-  if (!notify || !notify.length) return;
-  const people = await prisma.user.findMany({ where: { id: { in: notify.map(Number) } } });
-  for (const p of people) await sendTemplate(p.email, type, { ...vars, name: p.name, link: link('/indents/' + id) });
+//   indent_progress (every move, to the indenter, with who has it now)
+async function sendNotifications({ notify, type, id, vars, progress }) {
+  if (notify && notify.length) {
+    const people = await prisma.user.findMany({ where: { id: { in: notify.map(Number) } } });
+    for (const p of people) await sendTemplate(p.email, type, { ...vars, name: p.name, link: link('/indents/' + id) });
+  }
+  if (progress) {
+    const [owner, holder] = await Promise.all([progress.to, progress.holder].map((u) => prisma.user.findUnique({ where: { id: Number(u) } })));
+    if (owner) {
+      await sendTemplate(owner.email, 'indent_progress', {
+        ...vars, name: owner.name, holder: holder ? holder.name + (holder.designation ? ', ' + holder.designation : '') : '', link: link('/indents/' + id),
+      });
+    }
+  }
 }
 
 // The people for the dialog of approve / forward / revise
