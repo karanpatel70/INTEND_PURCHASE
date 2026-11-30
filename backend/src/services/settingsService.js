@@ -1,4 +1,5 @@
 import { prisma } from '../config/prisma.js';
+import { PO_HEADER_DEFAULTS } from '../../../shared/poHeader.js';
 
 // Admin settings kept in the Setting table. Each key has a default, used until the Admin saves a value.
 //   reminders.firstAfterDays   an indent waiting this many days with someone gets its first reminder
@@ -6,6 +7,7 @@ import { prisma } from '../config/prisma.js';
 //   reminders.poDueDays        a purchase order due within this many days reminds the indenter
 export const DEFAULTS = {
   reminders: { firstAfterDays: 7, repeatDays: 3, poDueDays: 3 },
+  poHeader: PO_HEADER_DEFAULTS, // top of the purchase order letter (PO header page)
 };
 
 export async function getSetting(key) {
@@ -22,5 +24,18 @@ export async function saveReminderSettings(values) {
     clean[name] = n;
   }
   await prisma.setting.upsert({ where: { key: 'reminders' }, update: { value: clean }, create: { key: 'reminders', value: clean } });
+  return clean;
+}
+
+// The PO letter header. Every line must have text (an empty one would print a blank letterhead).
+export async function savePoHeader(values) {
+  const clean = {};
+  for (const name of Object.keys(DEFAULTS.poHeader)) {
+    const v = String(values[name] ?? '').trim();
+    if (!v) throw new Error('Fill in every line of the header.');
+    if (v.length > 200) throw new Error('A header line can be at most 200 characters.');
+    clean[name] = v;
+  }
+  await prisma.setting.upsert({ where: { key: 'poHeader' }, update: { value: clean }, create: { key: 'poHeader', value: clean } });
   return clean;
 }

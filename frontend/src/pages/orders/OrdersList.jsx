@@ -90,7 +90,9 @@ export default function OrdersList() {
                       <td>
                         <div className="row wrap" style={{ gap: 6 }}>
                           {!mine && info.k === 'over' && <Button variant="gold" size="sm" onClick={() => setDialog({ kind: 'extend', order: o })}>Extension</Button>}
-                          {!mine && (info.k === 'open' || info.k === 'over') && <Button variant="sec" size="sm" onClick={() => setDialog({ kind: 'deliver', order: o })}>Mark delivered</Button>}
+                          {/* the indenter of the order can also extend the delivery date (not cancel the order) */}
+                          {mine && (info.k === 'open' || info.k === 'over') && <Button variant={info.k === 'over' ? 'gold' : 'sec'} size="sm" onClick={() => setDialog({ kind: 'extend', order: o })}>Extend delivery</Button>}
+                          {(info.k === 'open' || info.k === 'over') && <Button variant="sec" size="sm" onClick={() => setDialog({ kind: 'deliver', order: o })}>Mark delivered</Button>}
                           {o.stage === 'DONE' && <Button variant="sec" size="sm" onClick={() => navigate(`/indents/${o.id}/preview?kind=po`)}>View PO</Button>}
                           <Button variant="sec" size="sm" onClick={() => navigate(`/indents/${o.id}`)}>Indent</Button>
                         </div>
@@ -111,7 +113,7 @@ export default function OrdersList() {
 
       {dialog && dialog.kind === 'extend' && (
         <ExtendDialog
-          order={dialog.order} periods={lists.deliveryPeriod} onClose={() => setDialog(null)}
+          order={dialog.order} periods={lists.deliveryPeriod} canCancel={!mine} onClose={() => setDialog(null)}
           onDone={(text) => { setDialog(null); toast(text); }}
         />
       )}
@@ -131,7 +133,7 @@ export default function OrdersList() {
 }
 
 // "Extend or cancel the order": pick a new delivery date, or cancel the order with a reason.
-function ExtendDialog({ order, periods, onClose, onDone }) {
+function ExtendDialog({ order, periods, canCancel = true, onClose, onDone }) {
   const [choice, setChoice] = useState(periods[0] || 'Pick a date'); // a period, "Pick a date" or "Order cancelled"
   const [date, setDate] = useState('');
   const [reason, setReason] = useState('');
@@ -156,7 +158,7 @@ function ExtendDialog({ order, periods, onClose, onDone }) {
 
   return (
     <Modal
-      title="Extend or cancel the order" onClose={onClose}
+      title={canCancel ? 'Extend or cancel the order' : 'Extend the delivery date'} onClose={onClose}
       footer={<><Button variant="sec" onClick={onClose}>Close</Button><Button variant={cancelling ? 'danger' : 'gold'} onClick={submit}>{cancelling ? 'Cancel the order' : 'Extend delivery'}</Button></>}
     >
       <div className="sum">
@@ -168,7 +170,7 @@ function ExtendDialog({ order, periods, onClose, onDone }) {
         <select id="choice" className="sel" value={choice} onChange={(e) => setChoice(e.target.value)}>
           {periods.map((p) => <option key={p} value={p}>{p} from today ({dstr(presetDate(todayStr(), p))})</option>)}
           <option value="Pick a date">Pick a date</option>
-          <option value="Order cancelled">Order cancelled</option>
+          {canCancel && <option value="Order cancelled">Order cancelled</option>}
         </select>
       </Field>
       {picking && (

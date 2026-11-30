@@ -145,9 +145,9 @@ export function decide({ indent, actor, owner, target, action, payload = {}, poN
         // last step: the purchase order is created
         const po = indent.data.po;
         if (!po.vendor) fail('The PO form needs a vendor.');
+        if (!String(po.ref || '').trim()) fail('Add the Reference no. in the PO form before generating the order.');
         patch.po = { number: poNumber, vendor: po.vendor, orderDate: po.date || today(), dueDate: po.byDate };
         if (!patch.po.dueDate) fail('The PO form needs a delivery date.');
-        patch.sections.po = { ...po, ref: poNumber };
         Object.assign(patch, { stage: 'DONE', holder: null, trail: [] });
         event('g', `Generated purchase order ${poNumber}`);
         patch.notify = [indent.by];

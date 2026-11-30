@@ -1,4 +1,5 @@
 import { itemsTotal } from './calculators.js';
+import { todayStr } from './utils.js';
 
 // Owner: Rahul (Manvendra reviews). Used by BOTH the frontend and the backend,
 // so the checks are always identical. Plain JavaScript, no libraries.
@@ -34,6 +35,15 @@ export function validateSection(section, values) {
       continue;
     }
     if (isEmpty(v)) continue;
+    if (field.type === 'date') {
+      // dates are "YYYY-MM-DD", so comparing the text compares the dates
+      if (field.notFuture && String(v) > todayStr()) errors[field.name] = 'This date cannot be in the future.';
+      else if (field.notBefore && values[field.notBefore] && String(v) < String(values[field.notBefore])) {
+        errors[field.name] = field.notBeforeText || 'This date is too early.';
+      } else if (field.notBefore && !values[field.notBefore] && String(v) < todayStr()) {
+        errors[field.name] = 'This date cannot be in the past.';
+      }
+    }
     if (field.type === 'number') {
       const n = Number(v);
       if (Number.isNaN(n)) errors[field.name] = 'Enter a number.';
