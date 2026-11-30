@@ -486,6 +486,11 @@
    "filledBy": "purchase",
    "emptyText": "Purchase fills the PO form after final approval.",
    "fields": [
+    { "name": "hdrGstin", "label": "GSTIN", "type": "text", "width": "half", "group": "PO header", "hideInView": true },
+    { "name": "hdrHindi", "label": "Institute name (Hindi)", "type": "text", "width": "half", "group": "PO header", "hideInView": true },
+    { "name": "hdrEnglish", "label": "Institute name (English)", "type": "text", "width": "half", "group": "PO header", "hideInView": true },
+    { "name": "hdrPlace", "label": "Place line", "type": "text", "width": "half", "group": "PO header", "hideInView": true },
+    { "name": "hdrContact", "label": "Phone and email line", "type": "text", "width": "full", "group": "PO header", "hideInView": true },
     {
      "name": "ref",
      "label": "Reference no.",
@@ -498,7 +503,8 @@
      "label": "PO date",
      "type": "date",
      "width": "half",
-     "required": true
+     "required": true,
+     "notFuture": true
     },
     {
      "name": "kind",
@@ -538,7 +544,8 @@
      "label": "Quotation date",
      "type": "date",
      "width": "half",
-     "hideInView": true
+     "hideInView": true,
+     "notFuture": true
     },
     {
      "name": "signer",
@@ -648,6 +655,8 @@
       "date",
       "byPreset"
      ],
+     "notBefore": "date",
+     "notBeforeText": "The delivery date cannot be before the PO date.",
      "onEdit": {
       "byPreset": "Pick a date"
      }

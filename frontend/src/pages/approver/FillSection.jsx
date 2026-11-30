@@ -11,13 +11,15 @@ import Button from '../../components/ui/Button.jsx';
 import Icon from '../../components/ui/Icon.jsx';
 import { PO_STD_TERMS, poDefaultCc } from '../../components/print/printModel.js';
 import { budgetLookup } from '../../api/budgets.js';
+import { getPoHeader } from '../../api/orders.js';
+import { todayStr } from '../../utils/format.js';
 import { useUI } from '../../context/UIContext.jsx';
 
 // Answers copied from the indenter section, so the approver does not type them again.
 // The PO also starts with the standard terms and the usual CC list (they can be edited).
 // Accounts: the numbers of the budget head (Budgets page) and the indent total as the amount to book.
 // Purchase: the financial sanction sought is the indent total.
-function prefillFor(key, indent, budget) {
+function prefillFor(key, indent, budget, header) {
   const d = indent.data.indenter;
   if (key === 'accounts') {
     const set = budget && budget.sanctioned !== null && budget.sanctioned !== undefined;
@@ -26,6 +28,8 @@ function prefillFor(key, indent, budget) {
   if (key === 'purchase') return { cfa: indent.total };
   if (key === 'po') {
     return {
+      ...(header || {}), // the saved PO header (PO header page); can be changed for this PO
+      date: todayStr(),
       subject: d.title, vendor: d.vendor, qno: d.qno, qdate: d.qdate, items: d.items, gstPct: d.tax, deliverTo: d.caddr,
       std: PO_STD_TERMS.join('\n'), cc: poDefaultCc(indent.people[indent.by]).join('\n'),
     };
@@ -60,8 +64,8 @@ export default function FillSection() {
   // the starting answers: what is already saved, or the defaults of the section
   useEffect(() => {
     if (!indent || !section || values) return;
-    const start = (budget) => {
-      const filled = prefillFor(key, indent, budget);
+    const start = (budget, header) => {
+      const filled = prefillFor(key, indent, budget, header);
       setAuto(key === 'po' ? {} : filled);
       // a saved answer wins over a filled one, but an empty saved answer does not
       const saved = Object.fromEntries(Object.entries(indent.data[key] || {}).filter(([, v]) => v !== '' && v !== null && v !== undefined));
@@ -69,6 +73,7 @@ export default function FillSection() {
       setValues({ ...initialValues(section, ctx), ...filled, ...saved });
     };
     if (key === 'accounts') budgetLookup(indent.data.indenter.budgetHead).then(start).catch(() => start(null));
+    else if (key === 'po') getPoHeader().then((h) => start(null, h)).catch(() => start(null));
     else start(null);
   }, [indent, section]);
 

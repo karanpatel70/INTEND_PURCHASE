@@ -1,5 +1,6 @@
 import { printModel, PO_STD_TERMS, poDefaultCc, lines } from '../printModel.js';
 import { dmy, dstr, hm, nUS, inWords, poDate } from '../printHelper.js';
+import { headerValue } from '@shared/poHeader.js';
 
 // The purchase order (or work order) letter, A4, laid out like the letters the S&P section sends.
 // Opened from the preview page with ?kind=po.
@@ -24,12 +25,13 @@ export default function POLetter({ indent }) {
 
   return (
     <div className="po">
-      <div className="po-gst">GSTIN: 03AAAAI7790D1ZA</div>
+      {/* the header filled in this PO form; older POs without it print the standard one */}
+      <div className="po-gst">GSTIN: {headerValue('hdrGstin', o)}</div>
       <div className="po-head">
-        <div className="hi2">भारतीय प्रौद्योगिकी संस्थान रोपड़</div>
-        <div className="en">INDIAN INSTITUTE OF TECHNOLOGY ROPAR</div>
-        <div className="hi2">रूपनगर, पंजाब-140001 / Rupnagar, Punjab-140001</div>
-        <div className="ph">Ph. 01881-231287, 231288, 89; e-mail: purchase@iitrpr.ac.in, stores@iitrpr.ac.in</div>
+        <div className="hi2">{headerValue('hdrHindi', o)}</div>
+        <div className="en">{headerValue('hdrEnglish', o)}</div>
+        <div className="hi2">{headerValue('hdrPlace', o)}</div>
+        <div className="ph">{headerValue('hdrContact', o)}</div>
       </div>
       <div className="po-row"><span>Ref. No: {o.ref || m.poNumber || ''}</span><span>Date: {poDate(o.date)}</span></div>
       <div className="po-to">
