@@ -19,10 +19,12 @@ export const statusFromApi = (s) => ({ authorised: 'active', pending: 'pending',
 export const hashPassword = (plain) => bcrypt.hash(plain, 10);
 export const checkPassword = (plain, hash) => (hash ? bcrypt.compare(plain, hash) : false);
 export const signToken = (user) => jwt.sign({ id: Number(user.id) }, env.jwtSecret, { expiresIn: '8h' });
-// 6 letters/digits, without look-alikes (0/O, 1/l/I), e.g. "K7m3Qx"
-const PW_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+// 6 capital letters/digits, without look-alikes (O/0, I/1), e.g. "K7M3QX"
+const PW_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const randomPassword = () => Array.from(crypto.randomBytes(6), (b) => PW_CHARS[b % PW_CHARS.length]).join('');
-export const isSixChar = (s) => /^[A-Za-z0-9]{6}$/.test(String(s || ''));
+export const COLLEGE_DOMAIN = '@iitrpr.ac.in';
+export const isCollegeEmail = (e) => String(e || '').toLowerCase().endsWith(COLLEGE_DOMAIN);
+export const isSixChar = (s) => /^[A-Z0-9]{6}$/.test(String(s || ''));
 
 // { id, email, name, desig, dept, tiers, status, roleLabel }   (same as src/mocks/users.js)
 export function toApiUser(row, deptName = '') {
@@ -79,6 +81,8 @@ export async function checkLogin(email, password) {
   if (!row || !(await checkPassword(password || '', row.passwordHash))) {
     throw new HttpError(401, 'Wrong email or password.');
   }
+  // only college accounts may use the system (an Admin is let in, so the system can never be locked out)
+  if (!isCollegeEmail(row.email) && row.role !== 'admin') throw new HttpError(403, 'Only @iitrpr.ac.in accounts can use this system.');
   return startSession(row);
 }
 
@@ -94,15 +98,17 @@ async function startSession(row) {
 // otherwise one is made and emailed. Returns { emailed } so the screen can say if the mail went out.
 export async function newPassword(row, chosen) {
   if (chosen !== undefined && chosen !== null && chosen !== '') {
-    if (!isSixChar(chosen)) throw new HttpError(400, 'The password must be exactly 6 letters or digits.');
-    await prisma.user.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(chosen) } });
+    const pw = String(chosen).trim().toUpperCase();
+    if (!isSixChar(pw)) throw new HttpError(400, 'The password must be exactly 6 capital letters or digits.');
+    await prisma.user.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(pw) } });
     return { emailed: false, set: true };
   }
   const temp = randomPassword();
-  const emailed = await sendTemplate(row.email, 'password_reset', { name: row.name, email: row.email, password: temp, link: link('/') });
-  if (!emailed) throw new HttpError(502, 'The email could not be sent, so the password was not changed. The Admin can set one by hand.');
+  if (!isCollegeEmail(row.email)) throw new HttpError(400, `${row.email} is not a real college mailbox, so no email can reach it. Set a password by hand instead.`);
+  const sent = await sendTemplate(row.email, 'password_reset', { name: row.name, email: row.email, password: temp, link: link('/') });
+  if (sent !== true) throw new HttpError(502, `The email could not be sent (${sent || 'unknown reason'}), so the password was not changed. The Admin can set one by hand.`);
   await prisma.user.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(temp) } });
-  return { emailed: true };
+  return { emailed: true, to: row.email };
 }
 
 //SignUp 

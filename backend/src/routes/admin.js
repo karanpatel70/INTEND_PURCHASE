@@ -6,7 +6,7 @@ import { wrap, HttpError } from '../middleware/errorHandler.js';
 import { validate } from '../middleware/validate.js';
 import { requireLogin } from '../middleware/auth.js';
 import { requireRole } from '../middleware/roles.js';
-import { listApiUsers, roleFromKey, statusFromApi, departmentId, giveFirstPassword, tellDeclined, newPassword, checkPassword } from '../services/authService.js';
+import { listApiUsers, roleFromKey, statusFromApi, departmentId, giveFirstPassword, tellDeclined, newPassword, checkPassword, isCollegeEmail } from '../services/authService.js';
 import { deleteUser } from '../services/userDelete.js';
 import { listCurrentLimits, addLimit } from '../services/limitService.js';
 import { logAction } from '../services/workflowEngine.js';
@@ -38,6 +38,7 @@ router.put('/users/:id', ...admin, wrap(async (req, res) => {
   if (req.params.id === 'new') {
     if (!name || !email) throw new HttpError(400, 'Fill in the name and the email.');
     const mail = email.includes('@') ? email.toLowerCase() : email.toLowerCase() + '@iitrpr.ac.in';
+    if (!isCollegeEmail(mail)) throw new HttpError(400, 'Only @iitrpr.ac.in emails can be added.');
     if (await prisma.user.findUnique({ where: { email: mail } })) throw new HttpError(409, 'This email is already registered.');
     const row = await prisma.user.create({
       data: { name, email: mail, role: roleFromKey(role), designation: desig || null, departmentId: await departmentId(prisma, dept), status: 'active', passwordHash: null },

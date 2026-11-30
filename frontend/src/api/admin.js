@@ -16,7 +16,7 @@ export const saveReminderSettings = (body) => api('/admin/settings/reminders', {
 export const getMails = () => api('/admin/mails');
 export const saveMail = (type, body) => api(`/admin/mails/${type}`, { method: 'PUT', body });
 export const resetMail = (type) => api(`/admin/mails/${type}`, { method: 'DELETE' });
-export const previewMail = (body) => api('/admin/mails/preview', { method: 'POST', body });
+export const previewMail = (body) => api('/admin/mails/preview', { method: 'POST', body, quiet: true }); // live preview while typing: no overlay
 
 // dropdown lists
 export const addListItem = (list, value) => api('/admin/lists', { method: 'POST', body: { list, value } });

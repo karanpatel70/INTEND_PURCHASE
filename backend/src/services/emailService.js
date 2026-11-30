@@ -15,13 +15,14 @@ export async function sendMail(to, subject, html) {
   try {
     if (!transporter) {
       console.log(`[email not sent: SMTP not set] To: ${to} | ${subject}`);
-      return false;
+      return 'SMTP is not set in backend/.env on this server';
     }
     await transporter.sendMail({ from: env.mailFrom, to, subject, html });
+    console.log(`[email sent] To: ${to} | ${subject}`);
     return true;
   } catch (err) {
     console.error('Email failed:', err.message);
-    return false;
+    return 'mail server said: ' + err.message;
   }
 }
 
@@ -187,11 +188,11 @@ export function renderTemplate(t, vars) {
 export async function sendTemplate(to, type, vars) {
   try {
     const t = (await templates())[type];
-    if (!t || !to) return false;
+    if (!t || !to) return 'no mail template or no address';
     const [subject, html] = renderTemplate(t, vars);
     return await sendMail(to, subject, html); // true = the mail went out
   } catch (err) {
     console.error('Email failed:', err.message);
-    return false;
+    return err.message;
   }
 }
