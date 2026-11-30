@@ -41,6 +41,12 @@ export const MAIL_TYPES = {
     subject: 'Indent {indentNo} is waiting for your action',
     body: 'Dear {name},\n\nIndent {indentNo} ({title}) has been sent to you by {by} and is waiting for your action.\nStage: {step}\nRemark: {remark}\n\n{link}',
   },
+  indent_progress: {
+    label: 'Indent moved on (to the indenter)', to: 'The indenter',
+    vars: [...INDENT_VARS, 'step', 'holder'],
+    subject: 'Indent {indentNo} is now at: {step}',
+    body: 'Dear {name},\n\nYour indent {indentNo} ({title}) was moved on by {by}.\nNow at: {step}\nWith: {holder}\nRemark: {remark}\n\n{link}',
+  },
   indent_returned: {
     label: 'Indent sent back for changes', to: 'The person it was sent back to (usually the indenter)',
     vars: INDENT_VARS,
